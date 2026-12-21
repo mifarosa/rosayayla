@@ -1,0 +1,50 @@
+{
+  "expo": {
+    "name": "RosaYayla",
+    "slug": "rosayayla",
+    "scheme": "rosayayla",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F4E9D8",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.mifarosa.rosayayla"
+    },
+    "android": {
+      "package": "com.mifarosa.rosayayla",
+      "adaptiveIcon": {
+        "backgroundColor": "#8E2C1F",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "output": "single",
+      "bundler": "metro",
+      "favicon": "./assets/favicon.png",
+      "name": "RosaYayla",
+      "shortName": "RosaYayla",
+      "themeColor": "#8E2C1F",
+      "backgroundColor": "#F4E9D8"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "backgroundColor": "#F4E9D8"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

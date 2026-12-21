@@ -354,6 +354,78 @@ export const tr = {
     headmanBadge: 'Muhtar',
     imeceProgress: 'İmece katkın: {n}',
     struckThrough: 'Kışın gerekmez',
+    on: 'Açık',
+    off: 'Kapalı',
+  },
+  rules: [
+    {
+      title: 'Amaç',
+      body: 'Yaylada köyünü büyüt. Kendi sıranda 10 puana ulaşan kazanır. Puanlar: Ev 1, Konak 2, Mandıra 1, En Uzun Patika 2, En Güçlü Ağıl 2, puan kartları gizli 1’er.',
+    },
+    {
+      title: 'Harita ve kaynaklar',
+      body: 'Harita 30 araziden oluşur. Orman kereste, Kil ocağı kerpiç, Mera koyun, Tarla buğday, Dağ bakır verir. Bozkır üretmez; kurt oyuna orada başlar. Her üretim arazisinde bir zar numarası vardır. Kıyıdaki hanlar daha iyi takas oranı sağlar.',
+    },
+    {
+      title: 'Kurulum',
+      body: 'Yılan sırasıyla (1-2-3-4-4-3-2-1) her oyuncu iki kez 1 ev ve ona bağlı 1 patika koyar. İkinci evinin komşu arazilerinden 1’er kaynak alırsın. İki yapı arasında en az bir boş köşe olmalı.',
+    },
+    {
+      title: 'Tur',
+      body: 'Zar at (istersen önce bir gelişim kartı oyna). Zardaki sayıya sahip araziler, komşu yapılarına üretir: Ev 1, Konak 2, Mandıra 1 kaynak. Sonra bankayla, hanlarla ya da oyuncularla takas yap, inşa et ve turunu bitir. Turda en fazla 1 gelişim kartı oynanır; aldığın tur oynayamazsın.',
+    },
+    {
+      title: 'Yapılar',
+      body: 'Patika: kereste + kerpiç. Ev: kereste + kerpiç + koyun + buğday. Konak (evden): 3 bakır + 2 buğday. Mandıra (meraya komşu evden): 2 koyun + 1 buğday. Gelişim kartı: bakır + koyun + buğday. Ev ya konak ya da mandıra olur, seçim kalıcıdır.',
+    },
+    {
+      title: 'Mandıra',
+      body: 'Mandıraya komşu bir mera her ürettiğinde koyununa ek olarak bankadan istediğin 2 kaynağı alırsın (Peynir). Ayrıca kendi sıranda her zaman 2 koyunu istediğin 1 kaynakla takas edebilirsin.',
+    },
+    {
+      title: 'Kurt ve 7',
+      body: 'Zar 7 gelirse kimse üretmez. Elinde 7’den fazla kart olan yarısını atar. Zarı atan kurdu başka bir araziye taşır: o arazi kurt gidene kadar üretmez. Oraya komşu yapısı olan bir oyuncudan rastgele 1 kart çekersin.',
+    },
+    {
+      title: 'Takas',
+      body: 'Bankayla 4 aynı kaynak → 1 istediğin kaynak. Genel han 3:1, özel han o kaynak için 2:1. Kendi sıranda diğer oyunculara teklif yapabilirsin; kabul eden ilk oyuncuyla takas olur.',
+    },
+    {
+      title: 'Mevsimler (tam oyun)',
+      body: 'İlkbahar → Yaz → Sonbahar → Kış; her mevsim 2 tur sürer. İlkbaharda meralar, yazın dağlar, sonbaharda tarlalar 2 kat üretir. Kışın mera, tarla ve dağ üretmez ama ev, konak ve mandıra daha ucuzdur.',
+    },
+    {
+      title: 'Köy olayları (tam oyun)',
+      body: 'Her mevsim başında bir köy olayı açılır ve mevsim boyunca geçerlidir: iyi olaylar (Bereketli Yağmur, Panayır, Gezgin Usta, Bahar Şenliği, Kervan Geldi), kötü olaylar (Dolu, Kuraklık, Ağır Kış, Kurt Sürüsü) ve etkileşimli olaylar (Düğün, Muhtar, İmece). İmece ile kurulan Köy Çeşmesi kalıcıdır.',
+    },
+    {
+      title: 'Gelişim kartları',
+      body: 'Çoban Köpeği ×14 (kurdu taşı, kart çek), Kazma Kürek ×2 (2 bedava patika), Bereket ×2 (bankadan 2 kaynak), Pazar Günü ×2 (seçtiğin kaynaktan herkes 1 verir), puan kartları ×5 (Fırın, Değirmen, Kahvehane, Okul, Hamam).',
+    },
+    {
+      title: 'Ödüller',
+      body: 'En Uzun Patika: en az 5 uzunluğunda kesintisiz en uzun patika (rakip yapısı yolu böler). En Güçlü Ağıl: en az 3 Çoban Köpeği oynamış ve en çok oynamış oyuncu. Eşitlikte ödül sahibinde kalır.',
+    },
+  ],
+  tutorial: {
+    title: 'İlk oyun',
+    intro:
+      'Hoş geldin! Bu kısa eğitimde başlangıç haritasında kolay botlara karşı oynayacaksın. İpuçları oyun ilerledikçe çıkacak.',
+    setupHouse:
+      'Parlayan noktalar evini koyabileceğin köşeler. Farklı kaynaklara ve 6, 8 gibi sık gelen sayılara komşu bir köşe seç.',
+    setupPath: 'Şimdi evine bağlı bir patika koy. Patikalar yeni evlere giden yoldur.',
+    roll: 'Sıra sende! "Zar at" ile başla. Zardaki sayıya sahip araziler komşu yapılarına kaynak verir.',
+    build:
+      'Kaynakların yetiyorsa "İnşa" menüsünden ev, patika ya da yükseltme seç; sonra tahtada parlayan yere dokun.',
+    trade:
+      'Eksik kaynağın mı var? "Takas" ile bankaya, hana ya da diğer oyunculara teklif yapabilirsin.',
+    endTurn: 'Yapacak bir şey kalmadıysa "Turu bitir".',
+    wolf: 'Kurdu taşıyacaksın: rakiplerinin yoğun olduğu bir araziye dokun, sonra kimden kart çekeceğini seç.',
+    discard: 'Elinde 7’den fazla kart vardı: yarısını atman gerekiyor.',
+    season: 'Yeni mevsim! Üstteki mevsim çubuğuna dokunarak etkileri ve köy olayını görebilirsin.',
+    done: 'Harika gidiyorsun! Artık kendi başınasın. Kurallar için ana menüdeki "Nasıl oynanır" bölümüne bakabilirsin.',
+    gotIt: 'Anladım',
+    skip: 'Eğitimi kapat',
   },
 };
 

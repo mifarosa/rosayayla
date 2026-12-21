@@ -8,12 +8,12 @@ bilinen sorunlar ve sıradaki adımlar. Her aşamanın sonunda güncellenir.
 | Aşama | Konu                                              | Durum    |
 | ----- | ------------------------------------------------- | -------- |
 | 1     | game-core, botlar, simülasyon, testler            | ✅ tamam |
-| 2     | Expo istemci, botlara karşı tek kişilik oyun, PWA | ⏳       |
+| 2     | Expo istemci, botlara karşı tek kişilik oyun, PWA | ✅ tamam |
 | 3     | Colyseus sunucu                                   | ⏳       |
 | 4     | Yayına alma (Caddy, systemd, GitHub Actions)      | ⏳       |
 | 5     | Mobil mağaza hazırlığı                            | ⏳       |
 
-**Kaldığım yer / sıradaki adım:** Aşama 2 (apps/client).
+**Kaldığım yer / sıradaki adım:** Aşama 3 (apps/server, Colyseus).
 
 ## Monorepo
 
@@ -200,6 +200,24 @@ bakır 34.5; ayrıca peynirden ≈29 bedava seçim. Mevsim başına üretim: ort
 6. **Olay kartları:** Düğün ve Muhtar zayıf oyuncuya yardım ediyor ama kazandırmıyor (yararlananın
    kazanma oranı %18–25). Ağır Kış ekonomiyi en çok yavaşlatan kart.
 
+## İstemci mimarisi (Aşama 2)
+
+- Expo SDK 58, Expo Router (rotalar `apps/client/src/app/`), react-native-svg, Reanimated 4,
+  Zustand, AsyncStorage. Web çıktısı `output: single`; `scripts/pwa.mjs` manifest/meta ekler ve
+  Workbox ile `sw.js` üretir (`/ws`, `/health`, `/api` hariç her şey önbellekte → çevrimdışı tek kişilik).
+- `GameController` arayüzü (`src/game/controller.ts`): ekran yalnızca `view`, `dispatch`, `log`
+  vb. görür. Tek kişilik sürüm `localGame.ts` (zustand store, bot zamanlayıcı, otomatik kayıt
+  `rosayayla.save.v1`); Aşama 3'te online sürüm aynı arayüzü uygular.
+- Tahta: tek SVG; kaydırma/yakınlaştırma/dokunma RN `PanResponder` + `Animated` transform ile
+  (gesture-handler 3'ün eski API'si kaldırıldığı için). Dokunma hedefi `geometry.ts` ters dönüşümü
+  ve `nearestTarget` ile bulunur. Web'de test kancası: `globalThis.__rosaBoardTargets()`.
+- Tüm görseller (logo, ikonlar, arazi motifleri, kaynak glifleri, kurt, çeşme) elle yazılmış SVG.
+  PNG ikonlar `scripts/make-icons.mjs` ile `assets/logo.svg`'den üretilir.
+- Testler: `apps/client/test/` (Vitest: geometri, skor, log), `apps/client/e2e/` (Playwright:
+  kurulum + bir tur + bot turları; service worker ile çevrimdışı açılış). CI'da `e2e-web` işi.
+  Yerelde: `pnpm --filter @rosayayla/client build:web && pnpm --filter @rosayayla/client e2e`
+  (bu ortamda `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium`, `EXPO_OFFLINE=1`).
+
 ## Açık sorular
 
 1. Mandıra peyniri 2 mi 1 mi olmalı? (Öneri: 1.)
@@ -212,6 +230,12 @@ bakır 34.5; ayrıca peynirden ≈29 bedava seçim. Mevsim başına üretim: ort
 8. Banka kaynak adedi (24) — 30 araziye göre seçildi.
 
 ## Bilinen sorunlar
+
+- İstemcide bileşen testleri (render) yok; React Native test ortamı yerine saf yardımcılar ve
+  Playwright e2e test ediliyor.
+- Bot teklifleri insana geldiğinde oyun cevap bekler (bilinçli; online'da tur süresi dolunca
+  otomatik reddedilecek).
+- Web'de bazı HUD ikonları emoji; ileride SVG glife çevrilebilir.
 
 - Bot karar fonksiyonu durumsuz olduğu için teorik olarak takas ping-pong'una girebilir; simülasyon
   sürücüsü tur başına 150 aksiyonda turu zorla bitirir (5000 oyunda gözlenmedi).
