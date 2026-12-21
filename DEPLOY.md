@@ -135,3 +135,68 @@ aynı oda koduyla (ya da uygulama otomatik yeniden bağlanırken) kaldıkları y
 
 Ayarlanabilir ortam değişkenleri: `TURN_SECONDS` (90), `RECONNECT_SECONDS` (120), `BOT_DELAY_MS` (900),
 `EMPTY_ROOM_SECONDS` (300), `CREATE_PER_MINUTE` (10), `MESSAGES_PER_SECOND` (20), `LOG_LEVEL` (info).
+
+## 7. Mobil uygulama (Android ve iOS)
+
+Uygulama kimliği her iki platformda `com.mifarosa.rosayayla`. Yapılandırma `apps/client/app.config.ts`,
+derleme profilleri `apps/client/eas.json`, mağaza metinleri `store/` klasöründe.
+
+| Profil        | Ne üretir                                         | Online sunucu                        |
+| ------------- | ------------------------------------------------- | ------------------------------------ |
+| `development` | Geliştirme istemcisi (Android APK, iOS simülatör) | `http://localhost:2567` (geliştirme) |
+| `preview`     | Test için dağıtılabilir APK / iOS ad-hoc          | `https://rosayayla.mifarosa.com/ws`  |
+| `production`  | Mağaza paketi (Android AAB, iOS IPA)              | `https://rosayayla.mifarosa.com/ws`  |
+
+### 7.1 Expo / EAS hesabı
+
+1. <https://expo.dev> üzerinden ücretsiz hesap aç.
+2. Bilgisayarında: `npm install -g eas-cli`, sonra `eas login`.
+3. `cd apps/client && eas init` — Expo projesi oluşturur ve bir **project ID** verir. Bu ID gizli
+   değildir; `EAS_PROJECT_ID` ortam değişkeni olarak verilir. En kolayı `eas.json` içinde `base.env`'e
+   `"EAS_PROJECT_ID": "<id>"` satırını eklemek (ve hesabın bir organizasyonsa `"EXPO_OWNER": "<ad>"`).
+   `eas init` `app.json`'a yazmaya çalışırsa: bu projede yapılandırma `app.config.ts`'te, ID'yi oraya
+   değil ortam değişkenine ver.
+4. Deneme APK'sı: `eas build --profile preview --platform android` — bittiğinde verilen bağlantıyla
+   telefona kur.
+5. (İsteğe bağlı) Derlemeleri GitHub Actions'tan tetiklemek istersen expo.dev → Account settings →
+   Access tokens'tan token üret ve `EXPO_TOKEN` adıyla GitHub Secrets'a ekle. (Bu repoda böyle bir
+   iş akışı yok; elle `eas build` yeterli.)
+
+### 7.2 Google Play Console
+
+1. <https://play.google.com/console> → geliştirici hesabı (tek seferlik 25 USD, kimlik doğrulama).
+2. **Uygulama oluştur**: ad `RosaYayla`, varsayılan dil Türkçe, tür Oyun, ücretsiz.
+3. Mağaza girişi: `store/title.txt`, `store/short-description.txt`, `store/full-description.txt`;
+   simge 512×512 (`apps/client/public/icons/icon-512.png`), öne çıkan görsel 1024×500 ve en az 2 ekran
+   görüntüsü.
+4. Uygulama içeriği: gizlilik politikası URL'si `https://rosayayla.mifarosa.com/gizlilik.html`, reklam
+   yok, içerik derecelendirme anketi (şiddet yok), hedef kitle, veri güvenliği formu (takma ad ve oyun
+   verisi "uygulama işlevselliği" amacıyla toplanır, şifrelenerek aktarılır, paylaşılmaz).
+5. İlk paket: `eas build --profile production --platform android`, çıkan `.aab`'yi **Dahili test**
+   kanalına elle yükle (Play ilk yüklemenin elle yapılmasını ister).
+6. Sonraki sürümler için otomatik gönderim istersen: Play Console → Kurulum → API erişimi → hizmet
+   hesabı oluştur, JSON anahtarını indir; bu dosya **gizlidir**, repoya koyma. `eas credentials` ile
+   EAS'e yükle ya da `eas submit --platform android --profile production` sorduğunda yolunu ver.
+   (`eas.json` → `submit.production.android`: dahili test kanalı, taslak.)
+
+### 7.3 App Store Connect
+
+1. <https://developer.apple.com/programs/> → Apple Developer Program üyeliği (yıllık 99 USD).
+2. <https://appstoreconnect.apple.com> → Uygulamalarım → **+** → Yeni uygulama: platform iOS, ad
+   `RosaYayla`, birincil dil Türkçe, paket kimliği `com.mifarosa.rosayayla` (yoksa
+   developer.apple.com → Identifiers'ta oluştur ya da `eas build` sırasında EAS'in oluşturmasına izin
+   ver), SKU `rosayayla`.
+3. `eas build --profile production --platform ios` — EAS, Apple hesabınla giriş yapıp sertifika ve
+   profil oluşturmayı önerir; kabul et (şifre ve iki adımlı doğrulama yalnızca kendi terminalinde
+   girilir, hiçbir yere yazılmaz).
+4. `eas submit --platform ios --profile production` ile TestFlight'a gönder.
+5. Mağaza sayfası: `store/title.txt`, `store/subtitle.txt`, `store/promotional-text.txt`,
+   `store/full-description.txt`, `store/keywords.txt`; gizlilik politikası URL'si yukarıdaki; uygulama
+   gizliliği: "Kullanıcı içeriği / Oyun içeriği — uygulama işlevselliği, kimlikle ilişkilendirilmez,
+   izleme yok"; yaş derecelendirmesi 4+; şifreleme sorusu: hayır (`ITSAppUsesNonExemptEncryption: false`
+   zaten ayarlı). Ekran görüntüleri: 6,9" (1290×2796) ve 13" iPad.
+
+### 7.4 Sürüm yükseltme
+
+Mağaza sürüm numarası `app.config.ts` → `VERSION`. Derleme numaraları (`versionCode`/`buildNumber`)
+EAS tarafından uzakta tutulur ve `production` profilinde otomatik artar.

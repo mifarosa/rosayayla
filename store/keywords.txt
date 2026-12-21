@@ -1,0 +1,1 @@
+strateji,masa oyunu,kutu oyunu,ticaret,takas,köy,yayla,kaynak,mevsim,çok oyunculu,online,bot,aile

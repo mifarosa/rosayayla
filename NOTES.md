@@ -11,9 +11,11 @@ bilinen sorunlar ve sıradaki adımlar. Her aşamanın sonunda güncellenir.
 | 2     | Expo istemci, botlara karşı tek kişilik oyun, PWA | ✅ tamam |
 | 3     | Colyseus sunucu                                   | ✅ tamam |
 | 4     | Yayına alma (Caddy, systemd, GitHub Actions)      | ✅ tamam |
-| 5     | Mobil mağaza hazırlığı                            | ⏳       |
+| 5     | Mobil mağaza hazırlığı                            | ✅ tamam |
 
-**Kaldığım yer / sıradaki adım:** Aşama 5 (mobil mağaza hazırlığı).
+**Kaldığım yer / sıradaki adım:** Beş aşama tamam. Sıradaki işler senin elinde (DEPLOY.md):
+DNS, Oracle güvenlik listesi, GitHub Secrets, `main`'e birleştirme; mağaza hesapları. Kod tarafında
+öneriler aşağıda "Sonraki adımlar"da.
 
 ## Monorepo
 
@@ -292,6 +294,28 @@ tarayıcı aynı odada, paylaşım bağlantısıyla katılım, sırayla yerleşi
   `bash -n` ile, Caddyfile elle kontrol edildi. `/ws` önek kesme davranışı yerelde
   `apps/client/scripts/serve.mjs` proxy'siyle (aynı yönlendirme) e2e testinde doğrulandı.
 
+## Mobil (Aşama 5)
+
+- `apps/client/app.config.ts` (app.json'ın yerine): ad RosaYayla, `com.mifarosa.rosayayla`, simge/splash
+  kendi SVG'lerimizden (`assets/logo.svg` → `scripts/make-icons.mjs`), Android'de gereksiz izinler
+  kapalı, iOS şifreleme beyanı `false`. EAS proje kimliği ve sahibi ortam değişkeninden
+  (`EAS_PROJECT_ID`, `EXPO_OWNER`) — `eas init` sonrası eklenecek.
+- `apps/client/eas.json`: `development` (dev client), `preview` (APK, canlı sunucu),
+  `production` (AAB/IPA, canlı sunucu `https://rosayayla.mifarosa.com/ws`, otomatik derleme numarası).
+- `expo prebuild --platform android` bu ortamda sorunsuz üretildi (sonra silindi); gerçek EAS
+  derlemesi hesap gerektirdiği için yapılmadı.
+- `store/`: Türkçe başlık, alt başlık, kısa/uzun açıklama, tanıtım metni, anahtar kelimeler, sürüm
+  notları, gizlilik politikası (`node store/check-lengths.mjs` karakter sınırlarını denetler). Gizlilik
+  sayfası web'de `/gizlilik.html`.
+
+## Sonraki adımlar (öneriler)
+
+1. Denge: `cheesePicks: 1` ve `winPoints: 11–12` (bkz. Aşama 1 raporu), full modda mevsim başlangıç
+   koltuğunu döndürmek. Hepsi `config.ts`'te tek satır.
+2. Online: ev sahibine harita seçimi, odada kısa sohbet/emoji, seyirci modu (`getPlayerView(state, null)` hazır).
+3. İstemci: HUD'daki emojileri SVG glife çevirmek, ses efektleri, RN bileşen testleri.
+4. Hesap sistemi: cihaz token'ı yerine kullanıcı kimliği (sunucuda koltuk eşleşmesi zaten tek alandan).
+
 ## Açık sorular
 
 1. Mandıra peyniri 2 mi 1 mi olmalı? (Öneri: 1.)
@@ -311,8 +335,11 @@ tarayıcı aynı odada, paylaşım bağlantısıyla katılım, sırayla yerleşi
 
 - İstemcide bileşen testleri (render) yok; React Native test ortamı yerine saf yardımcılar ve
   Playwright e2e test ediliyor.
-- Bot teklifleri insana geldiğinde oyun cevap bekler (bilinçli; online'da tur süresi dolunca
-  otomatik reddedilecek).
+- Bot teklifleri insana geldiğinde oyun cevap bekler (bilinçli). Online'da tur süresi dolunca
+  otomatik reddedilir; bağlı olmayan oyuncuya gelen teklif hemen reddedilir.
+- Online'da tüm insanlar ayrılırsa botlar durur; oyun SQLite'ta bekler (14 gün).
+- Deploy betikleri ve Caddyfile gerçek sunucuda denenmedi (bu ortamda erişim yok); ilk yayında
+  `journalctl -u rosayayla` ve Actions loglarına bakmak gerekebilir.
 - Web'de bazı HUD ikonları emoji; ileride SVG glife çevrilebilir.
 
 - Bot karar fonksiyonu durumsuz olduğu için teorik olarak takas ping-pong'una girebilir; simülasyon
