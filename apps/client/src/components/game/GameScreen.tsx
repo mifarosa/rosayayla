@@ -248,7 +248,7 @@ export function GameScreen({ ctrl, header }: { ctrl: GameController; header?: Re
           {turnSecondsLeft !== null && (
             <Text style={s.timer}>{format(tr.ui.timeLeft, { s: turnSecondsLeft })}</Text>
           )}
-          {!wide && (
+          {(!wide || ctrl.onExit) && (
             <Button
               small
               variant="ghost"
@@ -311,6 +311,17 @@ export function GameScreen({ ctrl, header }: { ctrl: GameController; header?: Re
       {sheet === 'log' && (
         <Sheet visible title={tr.ui.log} onClose={() => setSheet(null)}>
           <GameLog log={ctrl.log} />
+          {ctrl.onExit && (
+            <Button
+              testID="exit-game"
+              variant="ghost"
+              label={ctrl.exitLabel ?? tr.ui.mainMenu}
+              onPress={() => {
+                setSheet(null);
+                ctrl.onExit!();
+              }}
+            />
+          )}
         </Sheet>
       )}
       {sheet === 'season' && (

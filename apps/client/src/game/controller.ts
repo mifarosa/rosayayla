@@ -21,6 +21,9 @@ export interface GameController {
   /** Online only: epoch ms when the current turn timer ends. */
   turnEndsAt?: number | null;
   connection?: 'connected' | 'reconnecting' | 'offline';
+  /** Leaves the game screen (local: back to menu, keeps the save; online: leaves the room). */
+  onExit?: () => void;
+  exitLabel?: string;
   dispatch: (action: Action) => void;
   clearError: () => void;
 }

@@ -12,9 +12,20 @@ export default defineConfig({
       ? { executablePath: process.env.PW_CHROMIUM_PATH }
       : {},
   },
-  webServer: {
-    command: 'node scripts/serve.mjs dist 8090',
-    url: 'http://localhost:8090',
-    reuseExistingServer: !process.env.CI,
-  },
+  webServer: [
+    {
+      // Game server for the online test (in-memory database, quick bots).
+      command: 'npx tsx ../server/src/main.ts',
+      url: 'http://127.0.0.1:2577/health',
+      env: { PORT: '2577', DB_PATH: ':memory:', BOT_DELAY_MS: '150', LOG_LEVEL: 'warn' },
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      // Static web build; /ws/* is forwarded to the game server like Caddy does in production.
+      command: 'node scripts/serve.mjs dist 8090',
+      url: 'http://localhost:8090',
+      env: { WS_PROXY_PORT: '2577' },
+      reuseExistingServer: !process.env.CI,
+    },
+  ],
 });

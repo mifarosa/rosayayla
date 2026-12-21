@@ -3,6 +3,7 @@
 import React from 'react';
 import {
   Modal,
+  TextInput,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -287,6 +288,34 @@ export function Stepper({
         <Text style={styles.stepText}>+</Text>
       </Pressable>
     </View>
+  );
+}
+
+export function TextField(props: {
+  value: string;
+  onChangeText: (v: string) => void;
+  placeholder?: string;
+  maxLength?: number;
+  testID?: string;
+  autoCapitalize?: 'none' | 'characters' | 'words';
+  onSubmitEditing?: () => void;
+}) {
+  return (
+    <TextInput
+      {...props}
+      autoCorrect={false}
+      placeholderTextColor={colors.inkSoft}
+      style={{
+        minHeight: 44,
+        borderWidth: 2,
+        borderColor: colors.line,
+        borderRadius: 10,
+        paddingHorizontal: 12,
+        fontSize: 16,
+        backgroundColor: colors.white,
+        color: colors.ink,
+      }}
+    />
   );
 }
 

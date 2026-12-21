@@ -12,3 +12,4 @@ export * from './rules/queries';
 export * from './bots';
 export * from './sim/simulate';
 export * from './locales';
+export * from './protocol';

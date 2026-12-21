@@ -37,6 +37,7 @@ export default function LocalGameRoute() {
     error: store.error,
     botSeats: store.bots.map((b) => b !== null),
     dispatch: store.dispatch,
+    onExit: () => router.replace('/'),
     clearError: store.clearError,
   };
   return (

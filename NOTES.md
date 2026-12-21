@@ -9,11 +9,11 @@ bilinen sorunlar ve sıradaki adımlar. Her aşamanın sonunda güncellenir.
 | ----- | ------------------------------------------------- | -------- |
 | 1     | game-core, botlar, simülasyon, testler            | ✅ tamam |
 | 2     | Expo istemci, botlara karşı tek kişilik oyun, PWA | ✅ tamam |
-| 3     | Colyseus sunucu                                   | ⏳       |
+| 3     | Colyseus sunucu                                   | ✅ tamam |
 | 4     | Yayına alma (Caddy, systemd, GitHub Actions)      | ⏳       |
 | 5     | Mobil mağaza hazırlığı                            | ⏳       |
 
-**Kaldığım yer / sıradaki adım:** Aşama 3 (apps/server, Colyseus).
+**Kaldığım yer / sıradaki adım:** Aşama 4 (deploy/, DEPLOY.md, GitHub Actions deploy).
 
 ## Monorepo
 
@@ -218,6 +218,64 @@ bakır 34.5; ayrıca peynirden ≈29 bedava seçim. Mevsim başına üretim: ort
   Yerelde: `pnpm --filter @rosayayla/client build:web && pnpm --filter @rosayayla/client e2e`
   (bu ortamda `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium`, `EXPO_OFFLINE=1`).
 
+## Sunucu mimarisi (Aşama 3)
+
+- `apps/server`: Node 22 + Colyseus 0.18 (`@colyseus/core`, `@colyseus/ws-transport`), zod,
+  better-sqlite3. Üretimde esbuild ile tek dosya (`dist/main.js`); yalnızca better-sqlite3 harici
+  (`dist/package.json` → sunucuda `npm install --omit=dev`).
+- Tek oda tipi `game` (`src/GameRoom.ts`). Colyseus şema/state senkronu **kullanılmıyor**: istemciye
+  yalnızca mesaj gidiyor (`room`: lobi/koltuk bilgisi, `game`: `getPlayerView` + o oyuncuya
+  filtrelenmiş olaylar, `error`: hata kimliği). Mesaj tipleri `game-core/src/protocol.ts`'de ortak.
+- HTTP: `GET /health`, `POST /api/rooms` (oda kur → 6 haneli kod), `POST /api/rooms/:code/open`
+  (oda canlı değilse SQLite'tan geri yükler). Oda kimliği = oda kodu; istemci `joinById(code, {name, token})`.
+  Matchmaker'ın `create/joinOrCreate` uçları süreç başına rastgele bir iç anahtarla kapalı; odalar private.
+- Kimlik: istemci cihazda rastgele bir `token` üretir (AsyncStorage `rosayayla.online.v1`); sunucu
+  koltukta yalnızca sha256'sını tutar. Aynı token'la gelen herkes koltuğunu geri alır (sayfa yenileme,
+  ağ kopması, sunucu yeniden başlatma). İleride hesap sistemi gelirse token yerine kullanıcı kimliği
+  konur. Colyseus'un `allowReconnection`'ı bu yüzden kullanılmıyor; istemci kopunca kendisi
+  üstel beklemeyle yeniden `open + joinById` yapar.
+- Kopan oyuncu: `RECONNECT_SECONDS` (120) içinde dönmezse koltuğa `normal` bot oturur
+  (`takenOver`), oyuncu dönünce koltuk geri verilir. Bilerek ayrılan (`leave`) oyuncunun yerine bot hemen geçer.
+  Bağlı olmayan oyuncuya gelen takas teklifleri beklemeden reddedilir.
+- Tur süresi `TURN_SECONDS` (90): bekleyen insan oyuncular için durum (tur, faz, bekleyen karar,
+  teklif) her değiştiğinde yeniden başlar; dolunca `autoDecide` (game-core) oynar: teklifi reddeder,
+  zar atar, turu bitirir; atma/kurt/seçim/kurulum yerleşimi rastgele yasal hamle.
+- Botlar yalnızca odada en az bir insan bağlıyken oynar (boş oda bedava CPU harcamaz).
+  Boş oda `EMPTY_ROOM_SECONDS` (300) sonra bellekten atılır; oyun SQLite'ta durur, kodla tekrar açılır.
+- SQLite (`DB_PATH`): `games` (bitmemiş oyunlar; her tur sonunda ve oyun başında yazılır),
+  `results` (bitmiş oyun özetleri). 14 günden eski bitmemiş oyunlar açılışta silinir.
+- Güvenlik/sağlamlık: her mesaj zod ile doğrulanır, `player` alanı istemciden alınmaz (koltuktan
+  doldurulur); istemci başına saniyede `MESSAGES_PER_SECOND` (20) mesaj sınırı (aşan bağlantı kapatılır);
+  IP başına dakikada `CREATE_PER_MINUTE` (10) oda kurma (Caddy'nin `X-Forwarded-For` başlığıyla).
+  Loglar tek satır JSON (journald).
+- Not: Colyseus oda saati (`this.clock`) state/simülasyon döngüsü olmadan ilerlemiyor; bu yüzden
+  zamanlayıcılar düz `setTimeout`, mesaj sınırı da kendi `RateLimiter`'ımız.
+- İstemci: `src/game/onlineGame.ts` (zustand), `src/app/online.tsx` (takma ad, oda kur, kodla katıl,
+  son odaya dön; `/online?code=XXXXXX` paylaşım bağlantısı), `src/app/room.tsx` (lobi + oyun + sonuç).
+  Sunucu adresi `EXPO_PUBLIC_SERVER_URL`; tanımsızsa web üretiminde `${origin}/ws`, geliştirmede
+  `http://localhost:2567`. Paylaşım bağlantısı tabanı `EXPO_PUBLIC_WEB_URL`.
+
+### Bellek ölçümü (Aşama 3)
+
+`apps/server/scripts/load-test.ts` ile, paketlenmiş sunucu (`node dist/main.js`) üzerinde 10 oda × 4
+gerçek WebSocket istemcisi, 400 ms düşünme süresiyle 60 sn oynadı:
+
+| Durum                      | RSS   | Heap  |
+| -------------------------- | ----- | ----- |
+| Boşta                      | 74 MB | 20 MB |
+| 10 oda / 40 istemci (tepe) | 94 MB | 25 MB |
+
+1 GB RAM'li E2.1.Micro için rahat; Node'a `--max-old-space-size=256` verilebilir (systemd biriminde).
+
+### Sunucu testleri
+
+`apps/server/test/online.test.ts` (gerçek sunucu + `@colyseus/sdk` istemcileri): 3 istemci + 1 bot
+tam oyun (bitişe kadar) ve gizli bilgi sızıntı kontrolü (her alınan görünümde başkalarının eli,
+kartları, gizli puanı, RNG/deste yok; çalma/kart alma olayları filtreli), geçersiz/sırasız mesajlar,
+kopma → bot devralma → geri dönme, tur süresi dolunca otomatik oynama, yeniden başlatma sonrası geri
+yükleme, oda kurma hız sınırı ve `/health`. Tarayıcıda: `apps/client/e2e/online.spec.ts` (iki ayrı
+tarayıcı aynı odada, paylaşım bağlantısıyla katılım, sırayla yerleşim).
+
 ## Açık sorular
 
 1. Mandıra peyniri 2 mi 1 mi olmalı? (Öneri: 1.)
@@ -228,6 +286,10 @@ bakır 34.5; ayrıca peynirden ≈29 bedava seçim. Mevsim başına üretim: ort
 6. Bereketli Yağmur ve Köy Çeşmesi bonusu yapı başına mı, oyuncu başına mı? (Şu an yapı başına.)
 7. "Sırası önce gelen" eşitliği: o anki turun ilk oyuncusundan sayılıyor. Farklı bir referans istenirse config'e alınabilir.
 8. Banka kaynak adedi (24) — 30 araziye göre seçildi.
+9. Tur süresi turun tamamı için değil, her "bekleme durumu" için 90 sn (ör. zar atıldıktan sonra
+   sayaç yeniden başlar). Tüm tur için tek sayaç istenirse `GameRoom.updateTurnTimer` anahtarı
+   sadeleştirilebilir.
+10. Online maçlarda harita hep rastgele; ev sahibine harita seçimi eklenebilir.
 
 ## Bilinen sorunlar
 

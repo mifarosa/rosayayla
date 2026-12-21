@@ -48,3 +48,21 @@ export function botDecide(kind: BotKind, view: PlayerView, seed: string | number
   if (kind === 'random') return randomDecide(view, rng);
   return heuristicDecide(view, PROFILES[kind], rng);
 }
+
+/**
+ * Action taken on a player's behalf when their turn timer runs out: declines
+ * offers, rolls, ends the turn, and resolves anything mandatory (discards, wolf,
+ * picks, setup placements) at random. Pure and deterministic.
+ */
+export function autoDecide(view: PlayerView, seed: string | number = 0): Action {
+  const id = view.players[view.me!].id;
+  const legal = getLegalActions(view, id);
+  if (legal.length === 0) throw new Error('no legal actions');
+  const preferred =
+    legal.find((a) => a.type === 'respondTrade' && !a.accept) ??
+    legal.find((a) => a.type === 'cancelTrade') ??
+    legal.find((a) => a.type === 'rollDice') ??
+    legal.find((a) => a.type === 'endTurn');
+  if (preferred) return preferred;
+  return botRng(view, seed).pick(legal.filter((a) => a.type !== 'offerTrade'));
+}
