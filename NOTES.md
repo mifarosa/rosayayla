@@ -1,0 +1,217 @@
+# RosaYayla — Geliştirme notları
+
+Bu dosya projenin canlı defteridir: mimari kararlar, yapılanlar, açık sorular,
+bilinen sorunlar ve sıradaki adımlar. Her aşamanın sonunda güncellenir.
+
+## Durum özeti
+
+| Aşama | Konu                                              | Durum    |
+| ----- | ------------------------------------------------- | -------- |
+| 1     | game-core, botlar, simülasyon, testler            | ✅ tamam |
+| 2     | Expo istemci, botlara karşı tek kişilik oyun, PWA | ⏳       |
+| 3     | Colyseus sunucu                                   | ⏳       |
+| 4     | Yayına alma (Caddy, systemd, GitHub Actions)      | ⏳       |
+| 5     | Mobil mağaza hazırlığı                            | ⏳       |
+
+**Kaldığım yer / sıradaki adım:** Aşama 2 (apps/client).
+
+## Monorepo
+
+```
+packages/game-core/   pure TypeScript rules engine, config, bots, simulation, locales
+apps/client/          Expo app: web (PWA) + iOS + Android
+apps/server/          Node + Colyseus authoritative multiplayer server
+deploy/               Caddyfile, systemd units, scripts
+```
+
+- pnpm workspaces (`node-linker=hoisted`, Expo/Metro ile en sorunsuz düzen).
+- TypeScript `strict`, Vitest, ESLint (flat config) + Prettier, GitHub Actions CI
+  (`pnpm lint && pnpm typecheck && pnpm test`).
+- `game-core` derlenmez; `main` doğrudan `src/index.ts`'i gösterir. Metro, Vitest ve
+  tsx TypeScript'i doğrudan okur; sunucu üretim derlemesi esbuild ile tek dosyaya paketlenir.
+- `game-core/tsconfig.json` yalnızca `lib: ES2022` ve `types: []` kullanır: DOM ya da Node
+  API'si kullanılırsa typecheck kırılır (bağımsızlık garantisi). Node'a özgü simülasyon
+  CLI'ı `packages/game-core/scripts/` altında, kütüphane girişinin dışında.
+
+## game-core mimarisi
+
+### API (saf fonksiyonlar)
+
+```ts
+createGame({ players: {id,name}[], mode: 'full'|'basic', seed, config?, board?: 'random'|'starter' }) => GameState
+getLegalActions(stateOrView, playerId) => Action[]
+applyAction(state, action) => { ok: true, state, events } | { ok: false, error }   // error = id, ör. 'cannotAfford'
+getPlayerView(state, playerId | null) => PlayerView
+getWaitingPlayers(stateOrView) => PlayerId[]     // kimden hamle bekleniyor
+filterEventsForSeat(events, seat)                // olaylardaki gizli bilgiyi ayıklar
+botDecide(kind, view, seed) => Action
+simulateGame(opts) / summarize(results, mode)
+```
+
+- `applyAction` girdiyi asla değiştirmez: state'in değişebilir kısımlarını klonlar
+  (config ve harita paylaşılır, değişmez kabul edilir), aksiyonu uygular, olayları döner.
+- Hata kodları id'dir; Türkçe karşılıkları `locales/tr.ts` → `errors`.
+- `getLegalActions` hem tam state hem `PlayerView` ile çalışır (botlar yalnızca görünümü görür,
+  hile yapamaz). Oyuncular arası takas açık uçludur: listede yalnızca "herkese 1:1" teklifler
+  yer alır, ama `applyAction` her geçerli teklifi kabul eder.
+
+### State şeması (özet)
+
+Tamamen düz JSON (sınıf/Map/Set yok). Önemli alanlar:
+
+- `config` — çözümlenmiş tam config (state ile birlikte taşınır, kural kodu sadece buradan okur).
+- `rng` — mulberry32 durumu (tek 32-bit tamsayı), `seed` — gizli.
+- `hexes[]` `{terrain, number}`, `harbors[]` `{edge, type}`.
+- `buildings[vertex]` `{owner, type: house|mansion|dairy} | null`, `paths[edge]` `seat | null`.
+- `wolves[]` — kurtların bulunduğu arazi indeksleri (0. kurt kalıcı; Kurt Sürüsü'nde 2. eklenir).
+- `players[]` `{id, name, resources, devCards, newDevCards, playedDevCards, playedDogs, freePathsTurn, freePathsSeason}`.
+- `bank`, `devDeck` (gizli sıra), `eventDeck` (gizli sıra), `eventDiscard`.
+- `phase: setup|roll|main|gameOver`, `setup {order, step, expect, lastHouse}`, `current`, `round`, `turn`, `dice`.
+- `pending[]` — bekleyen kararlar: `discard`, `pick`, `moveWolf`, `placeFountain`.
+  Baştaki ardışık `discard` (ya da `pick`) kalemleri paralel çözülebilir; diğerleri sırayla.
+- `tradeOffer` — açık oyuncu teklifi (`from, give, get, to[], rejected[]`).
+- `seasonState {index, season, event, blockedHexes, headman, imece[]}` (basic modda null).
+- `awards {longestPath, strongestFold}`, `winner`.
+
+Oyuncular dışarıda `PlayerId` (string) ile, state içinde koltuk indeksi (`Seat`) ile anılır.
+
+### Action tipleri
+
+`buildHouse{vertex}`, `buildPath{edge}`, `upgradeMansion{vertex}`, `upgradeDairy{vertex}`,
+`buyDevCard`, `playDevCard{play}` (shepherdDog{hex,victim} | pickaxe | abundance{resources[2]} |
+marketDay{resource}), `rollDice`, `discard{resources}`, `moveWolf{hex,victim}`,
+`pickResource{resource}`, `bankTrade{give,get}`, `dairyTrade{get}`, `caravanTrade`,
+`offerTrade{give,get,to[]}`, `respondTrade{accept}`, `cancelTrade`, `contributeImece{resource}`,
+`placeFountain{hex}`, `endTurn`. Hepsi `player: PlayerId` taşır.
+
+### Koordinat sistemi
+
+- Sivri tepeli (pointy-top) altıgenler, axial `(q, r)`. Satır uzunlukları config'ten
+  (`board.rowLengths`, varsayılan 3-4-5-6-5-4-3); komşu satırlar 1 farklı olmalı, satırlar ortalanır.
+- Her köşe, tam olarak bir (belki harita dışı) altıgenin üst (`N`) ya da alt (`S`) köşesi olarak
+  kanonik adlandırılır; köşe/kenar indeksleri bu sırayla üretilir ve `getTopology()` ile
+  layout başına önbelleğe alınır (state'te saklanmaz, her zaman yeniden türetilebilir).
+- Varsayılan harita: 30 arazi, 80 köşe, 109 kenar, 38 kıyı kenarı.
+- Hanlar kıyı halkasına eşit aralıkla dizilir (köşe paylaşmazlar).
+
+### Rastgelelik
+
+Bütün rastgelelik state içindeki mulberry32'den gelir. Botlar kendi kararlarını
+`hash(seed, step, seat)` ile türetilmiş ayrı bir RNG ile verir; böylece oyun RNG'sine
+dokunmazlar ve tamamen deterministiktirler. Aynı seed + aynı hamleler = birebir aynı oyun (testli).
+
+### Kural yorumları ve varsayımlar (config'ten ayarlanabilir)
+
+- **Tur akışı:** zar atıldıktan sonra takas ve inşa serbestçe karışabilir (ayrı alt fazlar yok).
+  Gelişim kartı zardan önce ya da sonra, turda en fazla 1 (`maxDevCardsPerTurn`).
+- **Kurt:** kurt, bulunduğu araziden başka bir araziye (bozkır dahil) taşınmalı; komşu yapısı ve
+  kartı olan bir rakip varsa birinden çalmak zorunludur.
+- **Banka kıtlığı:** bankada her kaynaktan `bankPerResource = 24` kart var (30 araziye göre 19'dan
+  artırıldı). Bir kaynak herkese ödenemiyorsa o kaynaktan kimse almaz; tek alıcı varsa kalan verilir.
+- **Mandıra takası:** 2 koyun → koyun dışı 1 kaynak, kendi turunda (zar sonrası) sınırsız.
+- **Peynir:** mandıraya komşu meranın her üretiminde (kurt/mevsim/olay engellemiyorsa) 2 seçim.
+  Banka o an boşsa seçim düşer.
+- **Kazma Kürek:** 2 bedava patika, yalnız o tur geçerli. **Gezgin Usta:** 1 bedava patika, mevsim sonuna kadar.
+- **Bereketli Yağmur / Köy Çeşmesi +1:** yapı başına +1 (konak da +1 alır, 2 katlanmaz).
+- **Mevsim çarpanı:** temel üretim × mevsim çarpanı (konak ilkbaharda merada 4 koyun).
+- **Mevsim başlangıcı:** turlar 0. koltukla başlar; her 2 turda (8 tur ≈ bir yıl) mevsim değişir.
+  Mevsim başı etkileri (olay kartı, Bahar Şenliği seçimleri, Ağır Kış ödemeleri, Düğün…) yeni
+  turun ilk oyuncusunun zarından önce çözülür.
+- **Olay çekme yöntemi:** destenin üstünden başlanır ve mevsime uyan ilk kart açılır; uymayan
+  kartlar destede yerlerini korur. Destede uyan kart yoksa atılanlar desteye karıştırılıp yeniden
+  aranır; yine yoksa o mevsim olay yok. En fazla çeşme sayısına ulaşıldıysa İmece "uymaz" sayılır.
+- **Kurt Sürüsü:** 7 gelince önce 0. kurt, sonra 2. kurt taşınır (aynı araziye konamaz), iki ayrı
+  çalma. Çoban Köpeği yalnız 0. kurdu taşır. Mevsim bitince 2. kurt kalkar.
+- **Ağır Kış:** buğdayı olan 1 buğday öder; olmayan ama kartı olan istediği 1 kartı atar.
+- **Düğün:** "sırası önce gelen" = o anki turun ilk oyuncusundan başlayan oturma sırası.
+  Verenler: görünür puanı en yüksek 2 oyuncu; eşitlikte elinde çok kart olan, sonra oturma sırası.
+- **Muhtar:** her turunun başında (zardan önce) 1 seçim; bankayla 2:1 (hanlardan iyi değilse).
+- **İmece:** katkı kendi turunda (zar sonrası), birer birer, bankaya gider. Mevsim sonunda ≥2 veren
+  varsa çeşme kurulur; yeri katkıcılar arasında görünür puanı en düşük olan seçer.
+- **Kazanma:** yalnız kendi sırasında, her aksiyondan sonra ve tur başında kontrol edilir; puan
+  kartları alındığı an sayılır.
+- **Takas teklif sınırı:** turda en fazla 3 teklif (`maxTradeOffersPerTurn`), spam'e karşı.
+- **Teklif sırasında:** teklif açıkken sıradaki oyuncu yalnızca teklifi geri çekebilir;
+  hedefler kabul/ret verir; ilk kabul eden takası yapar.
+
+## Botlar
+
+`packages/game-core/src/bots/`: tek bir parametreli sezgisel karar fonksiyonu + profiller.
+
+| Bot            | Açıklama                                                                     |
+| -------------- | ---------------------------------------------------------------------------- |
+| `random`       | Yasal aksiyonlardan rastgele (inşaya ağırlıklı)                              |
+| `greedy`       | En çok puan/üretim getiren inşaat, hedefe doğru banka/han/oyuncu takası      |
+| `dairyFocused` | Mera/koyun ağırlıklı yerleşim, mandırayı tercih eder                         |
+| `easy`         | %30 gürültü, zayıf yerleşim, teklif yapmaz, rastgele cevap verir             |
+| `normal`       | `greedy` + az gürültü, ilk 3 yerden birini seçer                             |
+| `hard`         | En iyi yerleşim, sıkı takas cevabı (lideri beslemez), En Uzun Patika peşinde |
+
+Botlar teklif yapar (fazlalıktan 1 → eksikten 1) ve gelen tekliflere hedef eksiklerine göre cevap verir.
+
+## Simülasyon
+
+```bash
+pnpm sim --games 5000 --players 4 --mode full --bots greedy,greedy,dairyFocused,greedy [--rotate] [--config '{"winPoints":12}'] [--board starter] [--seed x] [--workers 4]
+```
+
+Worker thread'lerle paralel; 4 çekirdekte 5000 oyun ≈ 33 sn. Çıktı terminale ve
+`sim-results/*.json` dosyasına yazılır. `--rotate` botların oturma yerini her oyunda kaydırır
+(strateji etkisini koltuk etkisinden ayırmak için).
+
+## Aşama 1 raporu — simülasyon ve denge gözlemleri
+
+Ölçümler (her biri 2000–5000 oyun, varsayılan config):
+
+| Senaryo                                     | Ort. tur             | Kazanma oranı                                     |
+| ------------------------------------------- | -------------------- | ------------------------------------------------- |
+| full, 4×greedy                              | 11.9 (p10 9, p90 16) | koltuk 1: **33.6%**, 2: 23.3%, 3: 22.0%, 4: 21.2% |
+| full, 3×greedy + dairyFocused (döndürmeli)  | 11.6                 | dairyFocused **48.7%**, greedy 17.1%              |
+| basic, 3×greedy + dairyFocused (döndürmeli) | 11.2                 | dairyFocused **63.0%**; koltuklar ≈ %25 eşit      |
+| full, easy/normal/hard/normal (döndürmeli)  | 11.4                 | easy 12.6%, normal 23.1%, hard 41.3%              |
+| full, peynir = 1 seçim                      | 13.1                 | dairyFocused 33.0%, greedy 22.4%                  |
+| full, 4×greedy, winPoints = 12              | 14.0                 | koltuk 1: 33.8%                                   |
+| full, 3 oyuncu, 2×greedy + dairyFocused     | 14.5                 | dairyFocused 52.5%                                |
+| full, olaylar kapalı (4×greedy)             | 11.8                 | koltuk 1: 27.6%                                   |
+
+Kaynak üretimi (oyun başına ort., full): kereste 37.6, kerpiç 37.8, koyun 40.3, buğday 37.7,
+bakır 34.5; ayrıca peynirden ≈29 bedava seçim. Mevsim başına üretim: ortalama 16.2/tur; Ağır Kış
+7.2 (kış zaten 3 araziyi durduruyor), Bahar Şenliği/Bereketli Yağmur ≈21, Kuraklık ≈16.
+
+**Gözlemler**
+
+1. **Mandıra çok güçlü.** Mandıra odaklı strateji, 3 açgözlü rakibe karşı %49 (full) / %63 (basic)
+   kazanıyor (adil pay %25). Sebep peynir: meranın her üretiminde 2 bedava seçim, ilkbaharda mera
+   2 kat ürettiği için daha da güçlü. Peyniri 1 seçime düşürünce oran %33'e iniyor; hâlâ biraz
+   üstün ama makul. → **Öneri:** `dairy.cheesePicks = 1` (ya da mandıra puanını 0'a indirmek).
+   "Mandıra seçilmeye değer mi?" — şu haliyle fazlasıyla evet; açgözlü botlar bile ~1 mandıra kuruyor.
+2. **Oyun kısa.** Botlar 10 puana ortalama 11–12 turda (≈48 oyuncu sırası) ulaşıyor. Büyük harita
+   ve mevsim çarpanları bol kaynak üretiyor. İnsanlar daha yavaş oynar ama 10 puan bu harita için
+   düşük kalıyor. → **Öneri:** `winPoints = 12` (14 tur civarı; 3 tam yıl) ya da peynir düzeltmesiyle
+   birlikte 11.
+3. **Full modda 1. koltuk avantajı** (%33.6). Basic modda yok; olaylar kapatılınca %27.6'ya iniyor.
+   Mevsim başı etkileri (Bahar Şenliği, Gezgin Usta, Muhtar seçimi, İmece) ve kışın ucuz yapılar
+   her zaman önce 1. koltuğa yarıyor. → **Öneri:** mevsimi "tur" yerine "oyuncu sırası" sayısıyla
+   değiştirmek ya da her yeni mevsimi bir önceki mevsimi bitirenin solundaki oyuncuyla başlatmak.
+   (Kodda değiştirmedim; karar gerekiyor.)
+4. **Zorluklar ayrışıyor:** easy < normal < hard net sıralı (12.6 / 23.1 / 41.3).
+5. **En Güçlü Ağıl** nadiren veriliyor (%5–25 oyun); 14 Çoban Köpeği var ama oyun kısa sürdüğü için
+   az kart alınıyor. Oyun uzarsa doğal olarak artar.
+6. **Olay kartları:** Düğün ve Muhtar zayıf oyuncuya yardım ediyor ama kazandırmıyor (yararlananın
+   kazanma oranı %18–25). Ağır Kış ekonomiyi en çok yavaşlatan kart.
+
+## Açık sorular
+
+1. Mandıra peyniri 2 mi 1 mi olmalı? (Öneri: 1.)
+2. Kazanma puanı 10 mu kalmalı? (Öneri: 12, ya da peynir 1 ile 11.)
+3. Full modda mevsim başlangıcının hep 1. koltukta olması kabul mü? (Öneri yukarıda.)
+4. Kurt bozkıra geri konabilir mi? (Şu an evet.)
+5. Kurt Sürüsü'nde Çoban Köpeği hangi kurdu taşır? (Şu an 0. kurt.)
+6. Bereketli Yağmur ve Köy Çeşmesi bonusu yapı başına mı, oyuncu başına mı? (Şu an yapı başına.)
+7. "Sırası önce gelen" eşitliği: o anki turun ilk oyuncusundan sayılıyor. Farklı bir referans istenirse config'e alınabilir.
+8. Banka kaynak adedi (24) — 30 araziye göre seçildi.
+
+## Bilinen sorunlar
+
+- Bot karar fonksiyonu durumsuz olduğu için teorik olarak takas ping-pong'una girebilir; simülasyon
+  sürücüsü tur başına 150 aksiyonda turu zorla bitirir (5000 oyunda gözlenmedi).

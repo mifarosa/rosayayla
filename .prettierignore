@@ -1,0 +1,10 @@
+node_modules
+dist
+build
+coverage
+.expo
+pnpm-lock.yaml
+sim-results
+apps/client/dist
+playwright-report
+test-results
