@@ -1,0 +1,43 @@
+# RosaYayla — Caddy configuration (installed to /etc/caddy/Caddyfile).
+# Caddy obtains and renews the HTTPS certificate automatically.
+# DOMAIN comes from /etc/caddy/rosayayla.env (written by install.sh).
+
+{$DOMAIN:rosayayla.mifarosa.com} {
+	encode zstd gzip
+
+	# Game server: HTTP API and WebSocket (Colyseus) under /ws, prefix stripped.
+	handle_path /ws/* {
+		reverse_proxy 127.0.0.1:2567
+	}
+
+	handle /health {
+		reverse_proxy 127.0.0.1:2567
+	}
+
+	# PWA static files.
+	handle {
+		root * /opt/rosayayla/web
+
+		@hashed path /_expo/static/* /assets/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+
+		@fresh path / /index.html /sw.js /manifest.webmanifest
+		header @fresh Cache-Control "no-cache"
+
+		header {
+			X-Content-Type-Options nosniff
+			Referrer-Policy strict-origin-when-cross-origin
+			-Server
+		}
+
+		try_files {path} /index.html
+		file_server
+	}
+
+	log {
+		output file /var/log/caddy/rosayayla.log {
+			roll_size 10MiB
+			roll_keep 5
+		}
+	}
+}

@@ -10,10 +10,10 @@ bilinen sorunlar ve sıradaki adımlar. Her aşamanın sonunda güncellenir.
 | 1     | game-core, botlar, simülasyon, testler            | ✅ tamam |
 | 2     | Expo istemci, botlara karşı tek kişilik oyun, PWA | ✅ tamam |
 | 3     | Colyseus sunucu                                   | ✅ tamam |
-| 4     | Yayına alma (Caddy, systemd, GitHub Actions)      | ⏳       |
+| 4     | Yayına alma (Caddy, systemd, GitHub Actions)      | ✅ tamam |
 | 5     | Mobil mağaza hazırlığı                            | ⏳       |
 
-**Kaldığım yer / sıradaki adım:** Aşama 4 (deploy/, DEPLOY.md, GitHub Actions deploy).
+**Kaldığım yer / sıradaki adım:** Aşama 5 (mobil mağaza hazırlığı).
 
 ## Monorepo
 
@@ -275,6 +275,22 @@ kartları, gizli puanı, RNG/deste yok; çalma/kart alma olayları filtreli), ge
 kopma → bot devralma → geri dönme, tur süresi dolunca otomatik oynama, yeniden başlatma sonrası geri
 yükleme, oda kurma hız sınırı ve `/health`. Tarayıcıda: `apps/client/e2e/online.spec.ts` (iki ayrı
 tarayıcı aynı odada, paylaşım bağlantısıyla katılım, sırayla yerleşim).
+
+## Yayına alma (Aşama 4)
+
+- Tek alan adı: `rosayayla.mifarosa.com`. Caddy statik PWA'yı sunar, `/ws/*`'ı (önek kesilerek)
+  ve `/health`'i oyun sunucusuna (127.0.0.1:2567) yönlendirir; sertifika otomatik.
+- `deploy/install.sh` (tek seferlik, idempotent): Node 22 (NodeSource), pnpm, Caddy (resmî apt deposu),
+  2 GB swap, iptables 80/443 (Oracle Ubuntu imajındaki REJECT kuralının önüne), `rosayayla` sistem
+  kullanıcısı, dizinler, systemd birimi ve Caddy ortam dosyası.
+- `deploy/update.sh`: `~/rosayayla/{web,server,deploy}`'den `/opt/rosayayla`'ya kopyalar, `package.json`
+  değiştiyse `npm install --omit=dev` (better-sqlite3), birim/Caddyfile değiştiyse yeniden yükler,
+  servisi yeniden başlatır, 30 sn içinde `/health` bekler. Kurulum yoksa önce `install.sh`'ı çalıştırır.
+- `.github/workflows/deploy.yml`: `main` push veya elle → test → derleme → rsync (SSH) → `update.sh`
+  → genel `/health` kontrolü. Secrets yoksa atlanır (kırmızı olmaz). Gerekli secrets: DEPLOY.md §4.
+- Doğrulanamayanlar (bu ortamda sunucu/systemd/Caddy yok, GitHub indirmeleri kapalı): betikler yalnızca
+  `bash -n` ile, Caddyfile elle kontrol edildi. `/ws` önek kesme davranışı yerelde
+  `apps/client/scripts/serve.mjs` proxy'siyle (aynı yönlendirme) e2e testinde doğrulandı.
 
 ## Açık sorular
 

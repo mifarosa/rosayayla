@@ -1,0 +1,37 @@
+# RosaYayla game server (installed to /etc/systemd/system/rosayayla.service).
+[Unit]
+Description=RosaYayla game server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=rosayayla
+Group=rosayayla
+WorkingDirectory=/opt/rosayayla/server
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=2567
+Environment=DB_PATH=/var/lib/rosayayla/rosayayla.sqlite
+# Optional overrides (TURN_SECONDS, RECONNECT_SECONDS, BOT_DELAY_MS, LOG_LEVEL, ...).
+EnvironmentFile=-/etc/rosayayla/server.env
+ExecStart=/usr/bin/node --max-old-space-size=256 --enable-source-maps main.js
+Restart=always
+RestartSec=3
+TimeoutStopSec=15
+StateDirectory=rosayayla
+MemoryMax=450M
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+ReadWritePaths=/var/lib/rosayayla
+
+[Install]
+WantedBy=multi-user.target
