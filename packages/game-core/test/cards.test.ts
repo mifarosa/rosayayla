@@ -12,9 +12,11 @@ import {
   cleanMainState,
   counts,
   expectFail,
+  finishSetup,
   gainsOf,
   hexOf,
   isolatedVertex,
+  newGame,
   parkWolf,
   rollTo,
   setSeason,
@@ -213,19 +215,44 @@ function advanceSeason(s: GameState, card: EventCardType, seasonIndexBefore: num
 }
 
 describe('seasons', () => {
-  it('each season lasts 2 rounds and cycles spring → summer → autumn → winter', () => {
-    let s = cleanMainState();
-    const seen: string[] = [];
-    for (let turn = 0; turn < 4 * 2 * 5; turn++) {
+  /** Ends turns blindly and records which season each turn was played in and who started it. */
+  function playTurns(s: GameState, turns: number) {
+    const seasons: string[] = [];
+    const starters: number[] = [];
+    for (let turn = 0; turn < turns; turn++) {
       if (s.pending.length) s.pending = [];
       s.phase = 'main';
       s.dice = [1, 1];
-      seen.push(s.seasonState!.season);
-      s = act(s, { player: s.players[s.current].id, type: 'endTurn' }).state;
+      seasons.push(s.seasonState!.season);
+      const res = act(s, { player: s.players[s.current].id, type: 'endTurn' });
+      s = res.state;
+      if (res.events.some((e) => e.type === 'seasonStarted')) starters.push(s.current);
     }
-    const perSeason = seen.filter((x, i) => i % 8 === 0);
-    expect(perSeason).toEqual(['spring', 'summer', 'autumn', 'winter', 'spring']);
-    expect(seen.slice(0, 8).every((x) => x === 'spring')).toBe(true);
+    return { seasons, starters };
+  }
+
+  it('each season lasts 2 rounds plus one turn, so the starting seat rotates', () => {
+    const s = cleanMainState();
+    const len = 2 * 4 + 1;
+    const { seasons, starters } = playTurns(s, len * 5);
+    expect(seasons.filter((_, i) => i % len === 0)).toEqual([
+      'spring',
+      'summer',
+      'autumn',
+      'winter',
+      'spring',
+    ]);
+    expect(seasons.slice(0, len).every((x) => x === 'spring')).toBe(true);
+    // Season 0 started with seat 0; the next ones with seats 1, 2, 3, 0 ...
+    expect(starters).toEqual([1, 2, 3, 0, 1]);
+  });
+
+  it('with rotateStart off seasons change at round boundaries (seat 0 always starts)', () => {
+    const s = finishSetup(newGame({ config: { seasons: { rotateStart: false } } }));
+    expect(s.seasonState!.endsAtTurn).toBeUndefined();
+    const { seasons, starters } = playTurns(s, 8 * 4);
+    expect(seasons.filter((_, i) => i % 8 === 0)).toEqual(['spring', 'summer', 'autumn', 'winter']);
+    expect(starters).toEqual([0, 0, 0, 0]);
   });
 
   it('events that do not fit the season are skipped (stay in the deck)', () => {
@@ -235,6 +262,7 @@ describe('seasons', () => {
     s.current = 3;
     s.round = 1;
     s.seasonState!.index = 0; // spring -> summer next
+    s.seasonState!.endsAtTurn = s.turn + 1;
     s.eventDeck = ['harshWinter', 'springFestival', 'drought', 'fair'];
     const r = act(s, { player: 'd', type: 'endTurn' }).state;
     expect(r.seasonState!.season).toBe('summer');
@@ -250,6 +278,7 @@ describe('seasons', () => {
     s.round = 1;
     s.seasonState!.index = 0;
     s.seasonState!.event = 'fair';
+    s.seasonState!.endsAtTurn = s.turn + 1;
     s.eventDeck = ['harshWinter'];
     s.eventDiscard = ['wedding'];
     const r = act(s, { player: 'd', type: 'endTurn' }).state;
@@ -407,6 +436,7 @@ describe('village events', () => {
     s.phase = 'main';
     s.current = 3;
     s.round = 3;
+    s.seasonState!.endsAtTurn = s.turn + 1;
     s.eventDeck = ['fair'];
     s = act(s, { player: 'd', type: 'endTurn' }).state;
     expect(s.pending[0]).toEqual({ kind: 'placeFountain', seat: 0, contributors: [0] });

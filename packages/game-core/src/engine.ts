@@ -390,6 +390,9 @@ function startSeason(ctx: Ctx): void {
     blockedHexes: [],
     headman: null,
     imece: Array.from({ length: n }, () => 0),
+    ...(s.config.seasons.rotateStart
+      ? { endsAtTurn: s.turn + s.config.seasons.roundsPerSeason * n + 1 }
+      : {}),
   };
   ctx.events.push({ type: 'seasonStarted', season, index, event });
   const ev = s.config.events;
@@ -514,6 +517,13 @@ function beginMainPhase(ctx: Ctx): void {
   startTurn(ctx);
 }
 
+/** True when the season ends before the upcoming turn (`s.turn` already advanced). */
+function seasonIsOver(s: GameState, newRound: boolean): boolean {
+  const endsAt = s.seasonState?.endsAtTurn;
+  if (endsAt !== undefined) return s.turn >= endsAt;
+  return newRound && s.round % s.config.seasons.roundsPerSeason === 0;
+}
+
 function endTurn(ctx: Ctx): void {
   const s = ctx.s;
   if (s.tradeOffer) {
@@ -529,12 +539,10 @@ function endTurn(ctx: Ctx): void {
   const next = (s.current + 1) % n;
   s.turn++;
   s.current = next;
-  if (next === 0) {
-    s.round++;
-    if (s.mode === 'full' && s.round % s.config.seasons.roundsPerSeason === 0) {
-      endSeason(ctx);
-      startSeason(ctx);
-    }
+  if (next === 0) s.round++;
+  if (s.mode === 'full' && seasonIsOver(s, next === 0)) {
+    endSeason(ctx);
+    startSeason(ctx);
   }
   startTurn(ctx);
 }

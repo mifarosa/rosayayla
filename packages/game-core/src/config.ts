@@ -74,6 +74,12 @@ export interface GameConfig {
   seasons: {
     order: Season[];
     roundsPerSeason: number;
+    /**
+     * When true each season lasts `roundsPerSeason` rounds plus one turn, so every
+     * new season (and its village event) starts with the next seat. When false
+     * seasons change at round boundaries and always start with seat 0.
+     */
+    rotateStart: boolean;
     /** Production multipliers per season and terrain (missing = 1, 0 = no production). */
     multipliers: Record<Season, Partial<Record<Terrain, number>>>;
     /** Season in which `winterCosts` apply. */
@@ -161,6 +167,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   seasons: {
     order: ['spring', 'summer', 'autumn', 'winter'],
     roundsPerSeason: 2,
+    rotateStart: true,
     multipliers: {
       spring: { pasture: 2 },
       summer: { mountain: 2 },

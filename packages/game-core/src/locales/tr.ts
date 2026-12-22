@@ -405,7 +405,7 @@ export const tr = {
     },
     {
       title: 'Mevsimler (tam oyun)',
-      body: 'İlkbahar → Yaz → Sonbahar → Kış; her mevsim 2 tur sürer. İlkbaharda meralar, yazın dağlar, sonbaharda tarlalar 2 kat üretir. Kışın mera, tarla ve dağ üretmez ama ev, konak ve mandıra daha ucuzdur.',
+      body: 'İlkbahar → Yaz → Sonbahar → Kış; her mevsim 2 tur ve bir sıra sürer, böylece her yeni mevsim bir sonraki oyuncuyla başlar. İlkbaharda meralar, yazın dağlar, sonbaharda tarlalar 2 kat üretir. Kışın mera, tarla ve dağ üretmez ama ev, konak ve mandıra daha ucuzdur.',
     },
     {
       title: 'Köy olayları (tam oyun)',

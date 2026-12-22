@@ -310,7 +310,7 @@ tarayıcı aynı odada, paylaşım bağlantısıyla katılım, sırayla yerleşi
 
 ## Sonraki adımlar (öneriler)
 
-1. Denge: full modda mevsim başlangıç koltuğunu döndürmek (1. koltuk hâlâ ~%31–34 kazanıyor).
+1. Denge: mandıra stratejisi hâlâ biraz güçlü (%35); gerekirse mandıra puanı 0 ya da yükseltme maliyeti artırılabilir.
 2. Online: ev sahibine harita seçimi, odada kısa sohbet/emoji, seyirci modu (`getPlayerView(state, null)` hazır).
 3. İstemci: HUD'daki emojileri SVG glife çevirmek, ses efektleri, RN bileşen testleri.
 4. Hesap sistemi: cihaz token'ı yerine kullanıcı kimliği (sunucuda koltuk eşleşmesi zaten tek alandan).
@@ -327,11 +327,26 @@ full, oturma sırası döndürülerek):
 
 Koltuk avantajı sürüyor: 1. koltuk %31–34, 4. koltuk %19–21.
 
+### Mevsim başlangıcı döndürüldü (22.12.2026)
+
+`seasons.rotateStart = true` (varsayılan): her mevsim `roundsPerSeason` tur + 1 sıra sürer (4 kişide 9
+sıra), böylece her yeni mevsim ve köy olayı bir sonraki koltukla başlar. Sınır `seasonState.endsAtTurn`
+ile tutulur; bu alan olmayan eski kayıtlar ve `rotateStart: false` eski kurala (tur başında değişim)
+göre çalışır. 3000'er oyun, full, 4 oyuncu, oturma döndürülerek:
+
+| Kurulum                       | Ortalama tur | Koltuk 1 / 2 / 3 / 4        | Strateji                               |
+| ----------------------------- | ------------ | --------------------------- | -------------------------------------- |
+| 4×greedy                      | 15.4         | 27.3 / 25.5 / 24.4 / 22.8 % | —                                      |
+| 3×greedy + dairyFocused       | 15.4         | 26.6 / 26.4 / 24.1 / 22.9 % | dairyFocused %35.0                     |
+| easy / normal / hard / normal | 14.9         | 26.3 / 25.8 / 24.9 / 23.0 % | easy %10.4 · normal %23.7 · hard %42.3 |
+
+Kalan ~%4'lük fark, zara ilk çıkmanın doğal avantajı (temel modda da benzerdi).
+
 ## Açık sorular
 
 1. ~~Mandıra peyniri 2 mi 1 mi?~~ Karar: **1** (22.12.2026).
 2. ~~Kazanma puanı?~~ Karar: **12** (22.12.2026).
-3. Full modda mevsim başlangıcının hep 1. koltukta olması kabul mü? (Öneri yukarıda.)
+3. ~~Mevsim başlangıcı hep 1. koltukta mı?~~ Karar: koltuk döner (`rotateStart`, 22.12.2026).
 4. Kurt bozkıra geri konabilir mi? (Şu an evet.)
 5. Kurt Sürüsü'nde Çoban Köpeği hangi kurdu taşır? (Şu an 0. kurt.)
 6. Bereketli Yağmur ve Köy Çeşmesi bonusu yapı başına mı, oyuncu başına mı? (Şu an yapı başına.)

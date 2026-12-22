@@ -130,6 +130,12 @@ export interface SeasonState {
   headman: Seat | null;
   /** Imece contributions per seat. */
   imece: number[];
+  /**
+   * Turn number at which the next season starts (rotating seasons). Absent in
+   * saves from older versions and with `rotateStart: false`: seasons then change
+   * at round boundaries.
+   */
+  endsAtTurn?: number;
 }
 
 export type Phase = 'setup' | 'roll' | 'main' | 'gameOver';
