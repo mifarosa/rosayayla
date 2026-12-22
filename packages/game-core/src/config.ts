@@ -102,7 +102,7 @@ export interface GameConfig {
 }
 
 export const DEFAULT_CONFIG: GameConfig = {
-  winPoints: 10,
+  winPoints: 12,
   minPlayers: 3,
   maxPlayers: 4,
   board: {
@@ -156,7 +156,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   maxDevCardsPerTurn: 1,
   longestPathMin: 5,
   strongestFoldMin: 3,
-  dairy: { requiredAdjacentTerrain: 'pasture', cheesePicks: 2, tradeGiveSheep: 2, tradeGet: 1 },
+  dairy: { requiredAdjacentTerrain: 'pasture', cheesePicks: 1, tradeGiveSheep: 2, tradeGet: 1 },
   setup: { rounds: 2, resourceRound: 2 },
   seasons: {
     order: ['spring', 'summer', 'autumn', 'winter'],

@@ -310,16 +310,27 @@ tarayıcı aynı odada, paylaşım bağlantısıyla katılım, sırayla yerleşi
 
 ## Sonraki adımlar (öneriler)
 
-1. Denge: `cheesePicks: 1` ve `winPoints: 11–12` (bkz. Aşama 1 raporu), full modda mevsim başlangıç
-   koltuğunu döndürmek. Hepsi `config.ts`'te tek satır.
+1. Denge: full modda mevsim başlangıç koltuğunu döndürmek (1. koltuk hâlâ ~%31–34 kazanıyor).
 2. Online: ev sahibine harita seçimi, odada kısa sohbet/emoji, seyirci modu (`getPlayerView(state, null)` hazır).
 3. İstemci: HUD'daki emojileri SVG glife çevirmek, ses efektleri, RN bileşen testleri.
 4. Hesap sistemi: cihaz token'ı yerine kullanıcı kimliği (sunucuda koltuk eşleşmesi zaten tek alandan).
 
+## Denge güncellemesi (22.12.2026)
+
+Kullanıcı kararıyla `dairy.cheesePicks = 1`, `winPoints = 12`. 3000'er oyunluk simülasyon (4 oyuncu,
+full, oturma sırası döndürülerek):
+
+| Kurulum                       | Ortalama tur | Sonuç                                  |
+| ----------------------------- | ------------ | -------------------------------------- |
+| 3×greedy + dairyFocused       | 15.6         | dairyFocused %34.5 (önce %48.7)        |
+| easy / normal / hard / normal | 15.0         | easy %10.0 · normal %23.9 · hard %42.2 |
+
+Koltuk avantajı sürüyor: 1. koltuk %31–34, 4. koltuk %19–21.
+
 ## Açık sorular
 
-1. Mandıra peyniri 2 mi 1 mi olmalı? (Öneri: 1.)
-2. Kazanma puanı 10 mu kalmalı? (Öneri: 12, ya da peynir 1 ile 11.)
+1. ~~Mandıra peyniri 2 mi 1 mi?~~ Karar: **1** (22.12.2026).
+2. ~~Kazanma puanı?~~ Karar: **12** (22.12.2026).
 3. Full modda mevsim başlangıcının hep 1. koltukta olması kabul mü? (Öneri yukarıda.)
 4. Kurt bozkıra geri konabilir mi? (Şu an evet.)
 5. Kurt Sürüsü'nde Çoban Köpeği hangi kurdu taşır? (Şu an 0. kurt.)

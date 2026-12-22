@@ -1,4 +1,4 @@
-RosaYayla, Anadolu yaylalarında geçen bir kaynak toplama ve takas stratejisi oyunu. Kaynak topla, takas et, köyünü büyüt: 10 puana ilk ulaşan yaylanın en saygın ailesi olur!
+RosaYayla, Anadolu yaylalarında geçen bir kaynak toplama ve takas stratejisi oyunu. Kaynak topla, takas et, köyünü büyüt: 12 puana ilk ulaşan yaylanın en saygın ailesi olur!
 
 ZARLA GELEN BEREKET
 Her tur zar atılır; zarın sayısına denk gelen ormanlar kereste, kil ocakları tuğla, meralar koyun, tarlalar buğday, dağlar bakır verir. Evlerini ve konaklarını doğru yerlere kurarsan bereket hiç eksik olmaz.

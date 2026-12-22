@@ -30,7 +30,7 @@ export const tr = {
     house: '1 puan. Komşu araziler 1 kat üretir.',
     mansion: 'Evden yükseltilir. 2 puan, komşu araziler 2 kat üretir.',
     dairy:
-      'Meraya komşu evden yükseltilir. 1 puan, 1 kat üretim. Komşu mera ürettikçe Peynir: bankadan istediğin 2 kaynak. Her zaman 2 koyun → 1 kaynak takası.',
+      'Meraya komşu evden yükseltilir. 1 puan, 1 kat üretim. Komşu mera ürettikçe Peynir: bankadan istediğin 1 kaynak. Her zaman 2 koyun → 1 kaynak takası.',
     devCard: 'Desteden bir gelişim kartı çekersin.',
   },
   seasons: {
@@ -373,7 +373,7 @@ export const tr = {
   rules: [
     {
       title: 'Amaç',
-      body: 'Yaylada köyünü büyüt. Kendi sıranda 10 puana ulaşan kazanır. Puanlar: Ev 1, Konak 2, Mandıra 1, En Uzun Patika 2, En Güçlü Ağıl 2, puan kartları gizli 1’er.',
+      body: 'Yaylada köyünü büyüt. Kendi sıranda 12 puana ulaşan kazanır. Puanlar: Ev 1, Konak 2, Mandıra 1, En Uzun Patika 2, En Güçlü Ağıl 2, puan kartları gizli 1’er.',
     },
     {
       title: 'Harita ve kaynaklar',
@@ -393,7 +393,7 @@ export const tr = {
     },
     {
       title: 'Mandıra',
-      body: 'Mandıraya komşu bir mera her ürettiğinde koyununa ek olarak bankadan istediğin 2 kaynağı alırsın (Peynir). Ayrıca kendi sıranda her zaman 2 koyunu istediğin 1 kaynakla takas edebilirsin.',
+      body: 'Mandıraya komşu bir mera her ürettiğinde koyununa ek olarak bankadan istediğin 1 kaynağı alırsın (Peynir). Ayrıca kendi sıranda her zaman 2 koyunu istediğin 1 kaynakla takas edebilirsin.',
     },
     {
       title: 'Kurt ve 7',

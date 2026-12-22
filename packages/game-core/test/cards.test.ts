@@ -110,11 +110,11 @@ describe('development cards', () => {
     expect(expectFail(s, { player: 'a', type: 'playDevCard', play: { card: 'pickaxe' } })).toBe(
       'cardNotPlayable',
     );
-    // 9 points: 4 mansions (8) + 1 VP; buying another VP wins immediately.
+    // 11 points: 4 mansions (8) + 2 houses (2) + 1 VP; buying another VP wins immediately.
     const t = topo(s);
     let placed = 0;
-    for (let v = 0; v < t.vertices.length && placed < 4; v += 9) {
-      s.buildings[v] = { owner: 0, type: 'mansion' };
+    for (let v = 0; v < t.vertices.length && placed < 6; v += 9) {
+      s.buildings[v] = { owner: 0, type: placed < 4 ? 'mansion' : 'house' };
       placed++;
     }
     s.devDeck = [...s.devDeck, 'vpSchool'];
@@ -122,7 +122,7 @@ describe('development cards', () => {
     const r = act(s, { player: 'a', type: 'buyDevCard' });
     expect(r.state.phase).toBe('gameOver');
     expect(r.state.winner).toBe(0);
-    expect(visiblePoints(r.state, 0)).toBe(8);
+    expect(visiblePoints(r.state, 0)).toBe(10);
   });
 });
 

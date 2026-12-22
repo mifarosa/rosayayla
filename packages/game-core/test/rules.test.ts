@@ -266,7 +266,7 @@ describe('dairy', () => {
     );
   });
 
-  it('cheese: an adjacent producing pasture gives 2 free bank picks', () => {
+  it('cheese: an adjacent producing pasture gives a free bank pick', () => {
     let s = cleanMainState({ mode: 'basic' });
     parkWolf(s);
     const h = hexOf(s, 'pasture');
@@ -274,11 +274,10 @@ describe('dairy', () => {
     const r = rollTo(s, s.hexes[h].number!);
     s = r.state;
     expect(gainsOf(r.events, 0).sheep).toBe(1);
-    expect(s.pending).toEqual([{ kind: 'pick', seat: 0, count: 2, reason: 'cheese' }]);
+    expect(s.pending).toEqual([{ kind: 'pick', seat: 0, count: 1, reason: 'cheese' }]);
     expect(expectFail(s, { player: 'a', type: 'endTurn' })).toBe('pendingDecision');
     s = act(s, { player: 'a', type: 'pickResource', resource: 'copper' }).state;
-    s = act(s, { player: 'a', type: 'pickResource', resource: 'wheat' }).state;
-    expect(s.players[0].resources).toEqual(counts({ sheep: 1, copper: 1, wheat: 1 }));
+    expect(s.players[0].resources).toEqual(counts({ sheep: 1, copper: 1 }));
     expect(s.pending).toHaveLength(0);
   });
 
