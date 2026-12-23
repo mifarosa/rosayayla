@@ -6,8 +6,8 @@ import type { ExpoConfig } from 'expo/config';
 // Store build numbers are managed remotely by EAS (appVersionSource: remote).
 const VERSION = '0.1.0';
 const BUNDLE_ID = 'com.mifarosa.rosayayla';
-const BRAND = '#8E2C1F';
-const SAND = '#F4E9D8';
+// Wood of the default (Tabletop) theme: icon, splash and browser chrome share it.
+const BRAND = '#6E4B2E';
 
 const projectId = process.env.EAS_PROJECT_ID;
 const owner = process.env.EXPO_OWNER;
@@ -21,7 +21,7 @@ const config: ExpoConfig = {
   orientation: 'portrait',
   icon: './assets/icon.png',
   userInterfaceStyle: 'light',
-  backgroundColor: SAND,
+  backgroundColor: BRAND,
   ios: {
     supportsTablet: true,
     bundleIdentifier: BUNDLE_ID,
@@ -54,7 +54,7 @@ const config: ExpoConfig = {
     name: 'RosaYayla',
     shortName: 'RosaYayla',
     themeColor: BRAND,
-    backgroundColor: SAND,
+    backgroundColor: BRAND,
   },
   plugins: [
     'expo-router',
@@ -64,7 +64,7 @@ const config: ExpoConfig = {
       {
         image: './assets/splash-icon.png',
         imageWidth: 200,
-        backgroundColor: SAND,
+        backgroundColor: BRAND,
       },
     ],
   ],

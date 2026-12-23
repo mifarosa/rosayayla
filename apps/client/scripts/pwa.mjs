@@ -18,7 +18,7 @@ const head = [
   '<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />',
   '<meta name="apple-mobile-web-app-capable" content="yes" />',
   '<meta name="mobile-web-app-capable" content="yes" />',
-  '<style>html,body{background:#F4E9D8;overscroll-behavior:none;touch-action:manipulation}</style>',
+  '<style>html,body{background:#6E4B2E;overscroll-behavior:none;touch-action:manipulation}</style>',
 ].join('\n    ');
 if (!html.includes('rel="manifest"')) html = html.replace('</head>', `    ${head}\n  </head>`);
 writeFileSync(indexPath, html);
