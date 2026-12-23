@@ -97,3 +97,27 @@ test('works offline after the first visit (service worker)', async ({ page, cont
   await page.getByTestId('start-game').click();
   await expect(page.getByTestId('hand')).toBeVisible();
 });
+
+test('switches the theme in settings and keeps it after a reload', async ({ page }) => {
+  await page.goto('/settings');
+  await expect(page.getByTestId('theme-tabletop')).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('theme-night').click();
+  await expect(page.getByTestId('theme-night')).toHaveAttribute('aria-checked', 'true');
+  await expect
+    .poll(() =>
+      page.evaluate(() => JSON.parse(localStorage.getItem('rosayayla.settings.v1') ?? '{}').theme),
+    )
+    .toBe('night');
+  // The init script only seeds settings, so overwrite it with the saved choice before reloading.
+  await page.addInitScript(() => {
+    const raw = JSON.parse(localStorage.getItem('rosayayla.settings.v1') ?? '{}');
+    localStorage.setItem('rosayayla.settings.v1', JSON.stringify({ ...raw, theme: 'night' }));
+  });
+  await page.reload();
+  await expect(page.getByTestId('theme-night')).toHaveAttribute('aria-checked', 'true');
+  await page.goto('/');
+  await page.getByTestId('single-player').click();
+  await page.getByTestId('start-game').click();
+  await expect(page.getByTestId('hand')).toBeVisible();
+  await expect(page.getByTestId('scoreboard')).toBeVisible();
+});

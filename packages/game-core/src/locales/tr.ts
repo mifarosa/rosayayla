@@ -369,6 +369,19 @@ export const tr = {
     struckThrough: 'Kışın gerekmez',
     on: 'Açık',
     off: 'Kapalı',
+    appearance: 'Görünüm',
+    lastMove: 'Son hamle',
+    cardsInHand: 'El kartı',
+  },
+  themes: {
+    kilim: 'Kilim',
+    tabletop: 'Masa üstü',
+    night: 'Gece yaylası',
+  },
+  themeDescriptions: {
+    kilim: 'Dokuma motifleri, kök boya ve çivit renkleri.',
+    tabletop: 'Ahşap masa, kabartmalı karolar, iri zarlar.',
+    night: 'Koyu, sade ve modern; gece oynamaya uygun.',
   },
   rules: [
     {

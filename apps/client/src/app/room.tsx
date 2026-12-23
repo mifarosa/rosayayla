@@ -1,16 +1,20 @@
 import React, { useEffect, useState } from 'react';
-import { Platform, Share, Text, View } from 'react-native';
+import { Platform, Share, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { format, tr, type BotKind } from '@rosayayla/game-core';
 import { GameScreen } from '../components/game/GameScreen';
 import { ResultTitle, ScoreBreakdown } from '../components/ScoreBreakdown';
-import { Button, Chip, Panel, Screen, Title, styles } from '../components/ui';
+import { Button, Chip, Panel, Screen, Title, useUiStyles } from '../components/ui';
 import type { GameController } from '../game/controller';
 import { shareLink, useOnlineGame } from '../game/onlineGame';
-import { colors, playerColors } from '../theme/colors';
+import { useTheme } from '../theme';
+import { Text } from '../components/Text';
 
 function Lobby() {
+  const t = useTheme();
+  const { c } = t;
+  const styles = useUiStyles();
   const online = useOnlineGame();
   const info = online.info!;
   const isHost = info.you === info.hostSeat;
@@ -45,7 +49,7 @@ function Lobby() {
             fontSize: 34,
             fontWeight: '900',
             letterSpacing: 6,
-            color: colors.madder,
+            color: c.primary,
             textAlign: 'center',
           }}
         >
@@ -68,11 +72,7 @@ function Lobby() {
               style={[
                 styles.body,
                 {
-                  color: seat
-                    ? playerColors[i] === '#F2F2F2'
-                      ? colors.ink
-                      : playerColors[i]
-                    : colors.inkSoft,
+                  color: seat ? t.playerText[i] : c.inkSoft,
                 },
               ]}
             >
@@ -131,7 +131,7 @@ function Lobby() {
         />
       </Panel>
       {isHost && <Button testID="start-online" label={tr.ui.startGame} onPress={online.start} />}
-      {online.error && <Text style={[styles.body, { color: colors.danger }]}>{online.error}</Text>}
+      {online.error && <Text style={[styles.body, { color: c.danger }]}>{online.error}</Text>}
       <Button
         label={tr.ui.leave}
         variant="ghost"

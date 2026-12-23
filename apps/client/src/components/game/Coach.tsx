@@ -1,10 +1,11 @@
 // Contextual tutorial tips shown during the tutorial game.
 
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { activePendingFor, tr, type PlayerView } from '@rosayayla/game-core';
-import { colors } from '../../theme/colors';
 import { useSettings } from '../../game/settings';
+import { useTheme } from '../../theme';
+import { Text } from '../Text';
 
 type TipKey = keyof typeof tr.tutorial;
 
@@ -28,6 +29,7 @@ function tipFor(view: PlayerView, seen: Set<TipKey>): TipKey | null {
 }
 
 export function Coach({ view }: { view: PlayerView }) {
+  const { c } = useTheme();
   const [seen, setSeen] = useState<Set<TipKey>>(new Set());
   const [closed, setClosed] = useState(false);
   const setSettings = useSettings((s) => s.set);
@@ -42,20 +44,20 @@ export function Coach({ view }: { view: PlayerView }) {
     <View
       testID="coach"
       style={{
-        backgroundColor: colors.indigo,
+        backgroundColor: c.secondary,
         padding: 12,
         gap: 8,
         borderBottomWidth: 3,
-        borderBottomColor: colors.saffron,
+        borderBottomColor: c.accent,
       }}
     >
-      <Text style={{ color: colors.white, fontSize: 15, lineHeight: 21 }}>{tr.tutorial[tip]}</Text>
+      <Text style={{ color: c.surface, fontSize: 15, lineHeight: 21 }}>{tr.tutorial[tip]}</Text>
       <View style={{ flexDirection: 'row', gap: 12, justifyContent: 'flex-end' }}>
         <Pressable
           onPress={finish}
           style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 }}
         >
-          <Text style={{ color: colors.bgDark }}>{tr.tutorial.skip}</Text>
+          <Text style={{ color: c.bgAlt }}>{tr.tutorial.skip}</Text>
         </Pressable>
         <Pressable
           testID="coach-ok"
@@ -64,11 +66,11 @@ export function Coach({ view }: { view: PlayerView }) {
             minHeight: 44,
             justifyContent: 'center',
             paddingHorizontal: 14,
-            backgroundColor: colors.saffron,
+            backgroundColor: c.accent,
             borderRadius: 10,
           }}
         >
-          <Text style={{ color: colors.ink, fontWeight: '800' }}>{tr.tutorial.gotIt}</Text>
+          <Text style={{ color: c.ink, fontWeight: '800' }}>{tr.tutorial.gotIt}</Text>
         </Pressable>
       </View>
     </View>

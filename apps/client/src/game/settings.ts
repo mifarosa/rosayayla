@@ -2,6 +2,7 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
+import { DEFAULT_THEME, isThemeId, type ThemeId } from '../theme/themes';
 
 const KEY = 'rosayayla.settings.v1';
 
@@ -14,9 +15,12 @@ interface Settings {
   botDelayMs: number;
   animations: boolean;
   tutorialDone: boolean;
+  theme: ThemeId;
   loaded: boolean;
   set: (
-    patch: Partial<Pick<Settings, 'playerName' | 'botSpeed' | 'animations' | 'tutorialDone'>>,
+    patch: Partial<
+      Pick<Settings, 'playerName' | 'botSpeed' | 'animations' | 'tutorialDone' | 'theme'>
+    >,
   ) => void;
   load: () => Promise<void>;
 }
@@ -27,14 +31,15 @@ export const useSettings = create<Settings>((set, get) => ({
   botDelayMs: DELAYS.normal,
   animations: true,
   tutorialDone: false,
+  theme: DEFAULT_THEME,
   loaded: false,
   set: (patch) => {
     const next = { ...patch, ...(patch.botSpeed ? { botDelayMs: DELAYS[patch.botSpeed] } : {}) };
     set(next);
-    const { playerName, botSpeed, animations, tutorialDone } = { ...get(), ...next };
+    const { playerName, botSpeed, animations, tutorialDone, theme } = { ...get(), ...next };
     void AsyncStorage.setItem(
       KEY,
-      JSON.stringify({ playerName, botSpeed, animations, tutorialDone }),
+      JSON.stringify({ playerName, botSpeed, animations, tutorialDone, theme }),
     );
   },
   load: async () => {
@@ -49,6 +54,7 @@ export const useSettings = create<Settings>((set, get) => ({
           botDelayMs: DELAYS[botSpeed],
           animations: data.animations ?? true,
           tutorialDone: data.tutorialDone ?? false,
+          theme: isThemeId(data.theme) ? data.theme : DEFAULT_THEME,
         });
       }
     } finally {

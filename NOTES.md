@@ -215,6 +215,23 @@ bakır 34.5; ayrıca peynirden ≈29 bedava seçim. Mevsim başına üretim: ort
   ve `nearestTarget` ile bulunur. Web'de test kancası: `globalThis.__rosaBoardTargets()`.
 - Tüm görseller (logo, ikonlar, arazi motifleri, kaynak glifleri, kurt, çeşme) elle yazılmış SVG.
   PNG ikonlar `scripts/make-icons.mjs` ile `assets/logo.svg`'den üretilir.
+- **Temalar (23.12.2026):** Ayarlar → Görünüm'den seçilen üç tema: `kilim`, `tabletop`
+  (Masa üstü, varsayılan) ve `night` (Gece yaylası). Seçim `rosayayla.settings.v1` içinde `theme`
+  olarak saklanır.
+  - `src/theme/themes.ts`: her temanın anlamsal paleti (`c.bg`, `c.panel`, `c.ink`, `c.primary`…),
+    arazi/kaynak/oyuncu renkleri, fontları ve köşe yarıçapı. Eski `theme/colors.ts` kaldırıldı.
+  - `useTheme()` etkin temayı verir; `makeStyles(t => ({…}))` her tema için bir kez
+    `StyleSheet` üretip önbelleğe alır. Arayüz parçaları için `useUiStyles()` (`ui.tsx`).
+  - `components/Text.tsx`: RN `Text` yerine kullanılır; `fontWeight`'i temanın font ailesine
+    çevirir (`display` başlık fontu). Fontlar `@expo-google-fonts` (Rubik, Nunito + Fraunces,
+    Outfit), `_layout.tsx` içinde `useFonts` ile yüklenir; yüklenene kadar boş ekran.
+  - Tahta çizimi `components/board/skins.tsx`: tema başına deniz/arka plan, karo, sayı pulu,
+    liman ve kurt. Karolar S=33 yarıçaplı yerel kutuda çizilir, `K = UNIT/S` ile ölçeklenir.
+    Dokunma/yakınlaştırma kodu temadan bağımsız.
+  - Oyun ekranı alt paneli `hud.tsx` → `ActionPanel`; düzen temaya göre değişir. Ana buton
+    zar atılabiliyorsa `roll`, değilse `end-turn`. Kayıt (`open-log`) butonu üstteki mevsim
+    çubuğunda. Son kayıt satırı `last-move`.
+  - Web'de `accessibilityState` HTML'e yansımıyor; seçim durumları için `aria-checked` kullan.
 - Testler: `apps/client/test/` (Vitest: geometri, skor, log), `apps/client/e2e/` (Playwright:
   kurulum + bir tur + bot turları; service worker ile çevrimdışı açılış). CI'da `e2e-web` işi.
   Yerelde: `pnpm --filter @rosayayla/client build:web && pnpm --filter @rosayayla/client e2e`

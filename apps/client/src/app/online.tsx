@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { format, tr } from '@rosayayla/game-core';
-import { Button, Panel, Screen, TextField, Title, styles } from '../components/ui';
+import { Button, Panel, Screen, TextField, Title, useUiStyles } from '../components/ui';
 import { lastRoomCode, useOnlineGame } from '../game/onlineGame';
 import { useSettings } from '../game/settings';
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme';
+import { Text } from '../components/Text';
 
 export default function OnlineMenu() {
+  const { c } = useTheme();
+  const styles = useUiStyles();
   const params = useLocalSearchParams<{ code?: string }>();
   const settings = useSettings();
   const online = useOnlineGame();
@@ -80,11 +83,15 @@ export default function OnlineMenu() {
           onPress={() => enter(() => online.join(last, nick))}
         />
       )}
-      {busy && <Text style={styles.body}>{tr.ui.connecting}</Text>}
-      {online.error && (
-        <Text testID="online-error" style={[styles.body, { color: colors.danger }]}>
-          {online.error}
-        </Text>
+      {(busy || !!online.error) && (
+        <Panel>
+          {busy && <Text style={styles.body}>{tr.ui.connecting}</Text>}
+          {online.error && (
+            <Text testID="online-error" style={[styles.body, { color: c.danger }]}>
+              {online.error}
+            </Text>
+          )}
+        </Panel>
       )}
       <Button label={tr.ui.back} variant="ghost" onPress={() => router.replace('/')} />
     </Screen>

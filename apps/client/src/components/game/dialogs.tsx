@@ -1,7 +1,7 @@
 // Modal dialogs of the game screen.
 
 import React, { useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import Svg from 'react-native-svg';
 import {
   RESOURCES,
@@ -25,9 +25,10 @@ import {
   type ResourceCounts,
   type Seat,
 } from '@rosayayla/game-core';
-import { colors, playerColors } from '../../theme/colors';
 import { CardGlyph } from '../glyphs';
-import { Button, Chip, CostRow, ResourceBadge, ResourcePicker, Sheet, styles } from '../ui';
+import { Button, Chip, CostRow, ResourceBadge, ResourcePicker, Sheet, useUiStyles } from '../ui';
+import { useTheme } from '../../theme';
+import { Text } from '../Text';
 
 type Dispatch = (a: Action) => void;
 
@@ -52,6 +53,7 @@ export function BuildSheet({
   onBuyCard: () => void;
   onClose: () => void;
 }) {
+  const { c } = useTheme();
   const has = (t: Action['type']) => legal.some((a) => a.type === t);
   const winter = isWinterPricing(view);
   const items: { key: CostKey; mode?: BuildMode; enabled: boolean }[] = [
@@ -78,7 +80,7 @@ export function BuildSheet({
             accessibilityState={{ disabled: !it.enabled }}
             style={{
               borderWidth: 2,
-              borderColor: it.enabled ? colors.madder : colors.line,
+              borderColor: it.enabled ? c.primary : c.line,
               borderRadius: 12,
               padding: 10,
               opacity: it.enabled ? 1 : 0.5,
@@ -87,14 +89,12 @@ export function BuildSheet({
             }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text style={{ fontSize: 17, fontWeight: '800', color: colors.ink, flex: 1 }}>
+              <Text style={{ fontSize: 17, fontWeight: '800', color: c.ink, flex: 1 }}>
                 {tr.pieces[it.key]}
               </Text>
               <CostRow cost={cost} struck={struck} />
             </View>
-            <Text style={{ fontSize: 13, color: colors.inkSoft }}>
-              {tr.pieceDescriptions[it.key]}
-            </Text>
+            <Text style={{ fontSize: 13, color: c.inkSoft }}>{tr.pieceDescriptions[it.key]}</Text>
           </Pressable>
         );
       })}
@@ -113,6 +113,8 @@ export function TradeSheet({
   dispatch: Dispatch;
   onClose: () => void;
 }) {
+  const { c } = useTheme();
+  const styles = useUiStyles();
   const me = view.me!;
   const player = view.players[me].id;
   const res = myRes(view);
@@ -170,12 +172,12 @@ export function TradeSheet({
                     padding: 4,
                     borderRadius: 10,
                     borderWidth: 2,
-                    borderColor: give === r ? colors.madder : 'transparent',
+                    borderColor: give === r ? c.primary : 'transparent',
                     minWidth: 44,
                   }}
                 >
                   <ResourceBadge resource={r} count={res[r]} dim={res[r] < rr} />
-                  <Text style={{ fontSize: 12, color: colors.inkSoft }}>
+                  <Text style={{ fontSize: 12, color: c.inkSoft }}>
                     {format(tr.ui.ratio, { n: rr })}
                   </Text>
                 </Pressable>
@@ -195,7 +197,7 @@ export function TradeSheet({
                   padding: 4,
                   borderRadius: 10,
                   borderWidth: 2,
-                  borderColor: get === r ? colors.madder : 'transparent',
+                  borderColor: get === r ? c.primary : 'transparent',
                   minWidth: 44,
                 }}
               >
@@ -299,6 +301,7 @@ export function TradeSheet({
 // ---------------------------------------------------------------------------
 
 export function IncomingOfferSheet({ view, dispatch }: { view: PlayerView; dispatch: Dispatch }) {
+  const styles = useUiStyles();
   const offer = view.tradeOffer!;
   const me = view.me!;
   const player = view.players[me].id;
@@ -357,6 +360,7 @@ export function IncomingOfferSheet({ view, dispatch }: { view: PlayerView; dispa
 }
 
 function CountsRow({ counts }: { counts: ResourceCounts }) {
+  const styles = useUiStyles();
   return (
     <View style={styles.row}>
       {RESOURCES.filter((r) => counts[r] > 0).map((r) => (
@@ -410,6 +414,8 @@ export function PickSheet({
   reason: string;
   dispatch: Dispatch;
 }) {
+  const { c } = useTheme();
+  const styles = useUiStyles();
   const player = view.players[view.me!].id;
   return (
     <Sheet
@@ -429,7 +435,7 @@ export function PickSheet({
             style={{ alignItems: 'center', gap: 2, padding: 6, minWidth: 56, minHeight: 44 }}
           >
             <ResourceBadge resource={r} size={30} dim={view.bank[r] === 0} />
-            <Text style={{ fontSize: 12, color: colors.ink }}>{tr.resources[r]}</Text>
+            <Text style={{ fontSize: 12, color: c.ink }}>{tr.resources[r]}</Text>
           </Pressable>
         ))}
       </View>
@@ -448,6 +454,7 @@ export function VictimSheet({
   onChoose: (a: Action) => void;
   onClose: () => void;
 }) {
+  const t = useTheme();
   return (
     <Sheet visible title={tr.ui.selectVictim} onClose={onClose} testID="victim-sheet">
       {options.map((a, i) => {
@@ -462,10 +469,19 @@ export function VictimSheet({
           <Button
             key={i}
             label={`${view.players[victim].name} (${view.players[victim].resourceCount} ${tr.ui.cards})`}
-            style={{
-              backgroundColor:
-                playerColors[victim] === '#F2F2F2' ? colors.inkSoft : playerColors[victim],
-            }}
+            variant="ghost"
+            icon={
+              <View
+                style={{
+                  width: 16,
+                  height: 16,
+                  borderRadius: 8,
+                  backgroundColor: t.players[victim],
+                  borderWidth: 1.5,
+                  borderColor: t.playerStroke[victim],
+                }}
+              />
+            }
             onPress={() => onChoose(a)}
           />
         );
@@ -489,6 +505,8 @@ export function DevCardsSheet({
   onDog: () => void;
   onClose: () => void;
 }) {
+  const { c } = useTheme();
+  const styles = useUiStyles();
   const me = view.players[view.me!];
   const player = me.id;
   const [abundance, setAbundance] = useState<Resource[]>([]);
@@ -512,22 +530,20 @@ export function DevCardsSheet({
           gap: 10,
           alignItems: 'center',
           borderWidth: 2,
-          borderColor: colors.line,
+          borderColor: c.line,
           borderRadius: 12,
           padding: 10,
         }}
       >
         <Svg width={36} height={36} viewBox="0 0 24 24">
-          <CardGlyph color={vp ? colors.saffron : colors.indigo} />
+          <CardGlyph color={vp ? c.accent : c.secondary} />
         </Svg>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontWeight: '800', fontSize: 16, color: colors.ink }}>
+          <Text style={{ fontWeight: '800', fontSize: 16, color: c.ink }}>
             {tr.devCards[card]} {count > 1 ? `×${count}` : ''}
           </Text>
-          <Text style={{ fontSize: 13, color: colors.inkSoft }}>
-            {tr.devCardDescriptions[card]}
-          </Text>
-          {isNew && <Text style={{ fontSize: 12, color: colors.danger }}>{tr.ui.newCardNote}</Text>}
+          <Text style={{ fontSize: 13, color: c.inkSoft }}>{tr.devCardDescriptions[card]}</Text>
+          {isNew && <Text style={{ fontSize: 12, color: c.danger }}>{tr.ui.newCardNote}</Text>}
           {card === 'abundance' && canPlay && (
             <View style={[styles.row, { marginTop: 6 }]}>
               {RESOURCES.map((r) => (
@@ -596,7 +612,7 @@ export function DevCardsSheet({
       {[...grouped.entries()].map(([c, n]) => renderCard(c, n, false))}
       {[...freshGrouped.entries()].map(([c, n]) => renderCard(c, n, true))}
       {me.playedDevCards.length > 0 && (
-        <Text style={{ fontSize: 13, color: colors.inkSoft }}>
+        <Text style={{ fontSize: 13, color: c.inkSoft }}>
           {me.playedDevCards.map((c) => tr.devCards[c]).join(', ')}
         </Text>
       )}
@@ -605,6 +621,7 @@ export function DevCardsSheet({
 }
 
 export function FountainHint({ view }: { view: PlayerView }) {
+  const styles = useUiStyles();
   return (
     <Text style={styles.body}>
       {tr.ui.fountain}: {tr.ui.selectHex} ({view.fountains.length + 1})

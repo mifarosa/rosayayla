@@ -1,7 +1,7 @@
 // The in-game screen. Works with any GameController (local bots or online).
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   activePendingFor,
@@ -13,8 +13,9 @@ import {
   type Season,
 } from '@rosayayla/game-core';
 import { Board, type BoardTargets } from '../Board';
-import { Button, Sheet } from '../ui';
-import { colors } from '../../theme/colors';
+import { Backdrop, Button, Sheet } from '../ui';
+import { Text } from '../Text';
+import { makeStyles } from '../../theme';
 import type { GameController } from '../../game/controller';
 import { producingHexes } from '../../game/logText';
 import { useSettings } from '../../game/settings';
@@ -29,7 +30,17 @@ import {
   VictimSheet,
   type BuildMode,
 } from './dialogs';
-import { Dice, EventBanner, GameLog, Hand, Scoreboard, SeasonBar, SeasonInfo } from './hud';
+import {
+  ActionPanel,
+  Dice,
+  EventBanner,
+  GameLog,
+  Hand,
+  Scoreboard,
+  SeasonBar,
+  SeasonInfo,
+  useHudStyles,
+} from './hud';
 
 type Mode = BuildMode | 'dog' | null;
 type SheetKind = 'build' | 'trade' | 'cards' | 'log' | 'season' | null;
@@ -48,8 +59,10 @@ export function GameScreen({ ctrl, header }: { ctrl: GameController; header?: Re
   } | null>(null);
   const [flash, setFlash] = useState<number[]>([]);
   const animations = useSettings((s) => s.animations);
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const wide = width >= 900;
+  const s = useStyles();
+  const hud = useHudStyles();
 
   const legal = useMemo(() => (view ? getLegalActions(view, me) : []), [view, me]);
 
@@ -168,58 +181,54 @@ export function GameScreen({ ctrl, header }: { ctrl: GameController; header?: Re
     ? Math.max(0, Math.round((ctrl.turnEndsAt - Date.now()) / 1000))
     : null;
 
-  const actionBar = (
-    <View style={s.actions}>
-      {has('rollDice') ? (
-        <Button
-          testID="roll"
-          label={tr.ui.rollDice}
-          onPress={() => ctrl.dispatch({ player: me, type: 'rollDice' })}
-          style={s.actionBtn}
-        />
-      ) : (
-        <Button
-          testID="build"
-          label={tr.ui.build}
-          disabled={!myTurn || view.phase !== 'main' || !!view.pending.length}
-          onPress={() => (mode ? setMode(null) : setSheet('build'))}
-          variant={mode ? 'ghost' : 'primary'}
-          style={s.actionBtn}
-        />
-      )}
-      <Button
-        testID="trade"
-        label={tr.ui.trade}
-        variant="secondary"
-        disabled={!myTurn || view.phase !== 'main' || !!view.pending.length || !!view.tradeOffer}
-        onPress={() => setSheet('trade')}
-        style={s.actionBtn}
-      />
-      <Button
-        testID="cards"
-        label={tr.ui.devCards}
-        variant="secondary"
-        onPress={() => setSheet('cards')}
-        style={s.actionBtn}
-      />
-      <Button
-        testID="end-turn"
-        label={tr.ui.endTurn}
-        variant="ghost"
-        disabled={!has('endTurn')}
-        onPress={() => {
-          setMode(null);
-          ctrl.dispatch({ player: me, type: 'endTurn' });
-        }}
-        style={s.actionBtn}
-      />
+  const status = (
+    <View>
+      <Text style={hud.status} testID="status" numberOfLines={2}>
+        {statusText}
+      </Text>
+      {(freePaths > 0 && view.phase === 'main') || turnSecondsLeft !== null ? (
+        <Text style={hud.statusSub}>
+          {freePaths > 0 && view.phase === 'main' ? format(tr.ui.freePaths, { n: freePaths }) : ''}
+          {turnSecondsLeft !== null && (
+            <Text style={hud.timer}>
+              {freePaths > 0 && view.phase === 'main' ? ' · ' : ''}
+              {format(tr.ui.timeLeft, { s: turnSecondsLeft })}
+            </Text>
+          )}
+        </Text>
+      ) : null}
     </View>
   );
 
+  const alerts =
+    ctrl.error || (ctrl.connection && ctrl.connection !== 'connected') ? (
+      <View>
+        {ctrl.error && (
+          <Text style={s.error} onPress={ctrl.clearError} accessibilityRole="alert">
+            {ctrl.error}
+          </Text>
+        )}
+        {ctrl.connection && ctrl.connection !== 'connected' && (
+          <Text style={s.error}>
+            {ctrl.connection === 'reconnecting' ? tr.ui.reconnecting : tr.ui.disconnected}
+          </Text>
+        )}
+      </View>
+    ) : null;
+
+  const rolling = has('rollDice');
+  const busy = !myTurn || view.phase !== 'main' || !!view.pending.length;
+  const lastMove = ctrl.log.length ? ctrl.log[ctrl.log.length - 1].text : null;
+
   return (
     <SafeAreaView style={s.fill} edges={['top', 'bottom']}>
+      <Backdrop width={width} height={height} />
       {header}
-      <SeasonBar view={view} onPress={() => setSheet('season')} />
+      <SeasonBar
+        view={view}
+        onPress={() => setSheet('season')}
+        onLog={!wide || ctrl.onExit ? () => setSheet('log') : undefined}
+      />
       <Scoreboard view={view} botSeats={ctrl.botSeats} />
       <View style={[s.fill, wide && { flexDirection: 'row' }]}>
         <View style={s.fill}>
@@ -232,45 +241,45 @@ export function GameScreen({ ctrl, header }: { ctrl: GameController; header?: Re
           </View>
         )}
       </View>
-      <View style={s.bottom}>
-        <View style={s.statusRow}>
+      <ActionPanel
+        status={status}
+        dice={
           <Dice
             dice={view.dice}
             seq={ctrl.eventSeq}
             animate={animations && ctrl.lastEvents.some((e) => e.type === 'diceRolled')}
           />
-          <Text style={s.status} testID="status" numberOfLines={2}>
-            {statusText}
-            {freePaths > 0 && view.phase === 'main'
-              ? ` · ${format(tr.ui.freePaths, { n: freePaths })}`
-              : ''}
-          </Text>
-          {turnSecondsLeft !== null && (
-            <Text style={s.timer}>{format(tr.ui.timeLeft, { s: turnSecondsLeft })}</Text>
-          )}
-          {(!wide || ctrl.onExit) && (
-            <Button
-              small
-              variant="ghost"
-              label={tr.ui.log}
-              onPress={() => setSheet('log')}
-              testID="open-log"
-            />
-          )}
-        </View>
-        {ctrl.error && (
-          <Text style={s.error} onPress={ctrl.clearError} accessibilityRole="alert">
-            {ctrl.error}
-          </Text>
-        )}
-        {ctrl.connection && ctrl.connection !== 'connected' && (
-          <Text style={s.error}>
-            {ctrl.connection === 'reconnecting' ? tr.ui.reconnecting : tr.ui.disconnected}
-          </Text>
-        )}
-        <Hand view={view} />
-        {actionBar}
-      </View>
+        }
+        lastMove={wide ? null : lastMove}
+        alerts={alerts}
+        hand={<Hand view={view} />}
+        actions={{
+          primary: rolling
+            ? {
+                kind: 'roll',
+                disabled: false,
+                onPress: () => ctrl.dispatch({ player: me, type: 'rollDice' }),
+              }
+            : {
+                kind: 'end',
+                disabled: !has('endTurn'),
+                onPress: () => {
+                  setMode(null);
+                  ctrl.dispatch({ player: me, type: 'endTurn' });
+                },
+              },
+          build: {
+            disabled: busy || rolling,
+            active: !!mode,
+            onPress: () => (mode ? setMode(null) : setSheet('build')),
+          },
+          trade: {
+            disabled: busy || rolling || !!view.tradeOffer,
+            onPress: () => setSheet('trade'),
+          },
+          cards: { onPress: () => setSheet('cards') },
+        }}
+      />
 
       {banner && animations && (
         <EventBanner
@@ -366,28 +375,15 @@ export function GameScreen({ ctrl, header }: { ctrl: GameController; header?: Re
   );
 }
 
-const s = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: colors.bg },
-  bottom: {
-    backgroundColor: colors.panel,
-    borderTopWidth: 2,
-    borderTopColor: colors.line,
-    paddingHorizontal: 8,
-    paddingTop: 6,
-    paddingBottom: 8,
-  },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
-  status: { flex: 1, fontSize: 15, fontWeight: '700', color: colors.ink },
-  timer: { fontSize: 15, fontWeight: '800', color: colors.madder },
-  error: { color: colors.danger, fontWeight: '700', textAlign: 'center', paddingVertical: 2 },
-  actions: { flexDirection: 'row', gap: 6, justifyContent: 'center', flexWrap: 'wrap' },
-  actionBtn: { flexGrow: 1, flexBasis: 70, maxWidth: 160 },
+const useStyles = makeStyles((t) => ({
+  fill: { flex: 1, backgroundColor: t.c.bg },
+  error: { color: t.c.danger, fontWeight: '700', textAlign: 'center', paddingVertical: 2 },
   sideLog: {
     width: 320,
-    borderLeftWidth: 2,
-    borderLeftColor: colors.line,
+    borderLeftWidth: t.dark ? 1 : 2,
+    borderLeftColor: t.c.line,
     padding: 10,
-    backgroundColor: colors.panel,
+    backgroundColor: t.c.panel,
   },
-  sideTitle: { fontWeight: '800', fontSize: 16, color: colors.ink, marginBottom: 6 },
-});
+  sideTitle: { fontWeight: '800', fontSize: 16, color: t.c.ink, marginBottom: 6 },
+}));

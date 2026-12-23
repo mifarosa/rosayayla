@@ -1,11 +1,14 @@
 import React from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { router } from 'expo-router';
 import { tr } from '@rosayayla/game-core';
-import { Button, Chip, Panel, Screen, Title, styles } from '../components/ui';
+import { Button, Chip, Panel, Screen, Title, useUiStyles } from '../components/ui';
 import { useSettings, type BotSpeed } from '../game/settings';
+import { Text } from '../components/Text';
+import { ThemePicker } from '../components/ThemePicker';
 
 export default function SettingsScreen() {
+  const styles = useUiStyles();
   const s = useSettings();
   const speeds: [BotSpeed, string][] = [
     ['slow', tr.ui.slow],
@@ -15,6 +18,10 @@ export default function SettingsScreen() {
   return (
     <Screen>
       <Title>{tr.ui.settings}</Title>
+      <Panel>
+        <Text style={styles.label}>{tr.ui.appearance}</Text>
+        <ThemePicker />
+      </Panel>
       <Panel>
         <Text style={styles.label}>{tr.ui.botSpeed}</Text>
         <View style={styles.row}>

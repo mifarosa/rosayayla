@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { tr, type BotKind, type GameMode } from '@rosayayla/game-core';
-import { Button, Chip, Panel, Screen, Title, styles } from '../components/ui';
+import { Button, Chip, Panel, Screen, Title, useUiStyles } from '../components/ui';
 import { useLocalGame } from '../game/localGame';
 import { useSettings } from '../game/settings';
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme';
+import { Text } from '../components/Text';
 
 export default function SetupScreen() {
+  const { c } = useTheme();
+  const styles = useUiStyles();
   const settings = useSettings();
   const start = useLocalGame((s) => s.start);
   const [name, setName] = useState(settings.playerName);
@@ -30,12 +33,12 @@ export default function SetupScreen() {
           style={{
             minHeight: 44,
             borderWidth: 2,
-            borderColor: colors.line,
+            borderColor: c.line,
             borderRadius: 10,
             paddingHorizontal: 12,
             fontSize: 16,
-            backgroundColor: colors.white,
-            color: colors.ink,
+            backgroundColor: c.surface,
+            color: c.ink,
           }}
         />
       </Panel>

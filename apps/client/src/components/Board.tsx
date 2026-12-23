@@ -5,16 +5,17 @@ import {
   Animated,
   PanResponder,
   Platform,
-  Pressable,
   StyleSheet,
-  Text,
   View,
   type GestureResponderEvent,
   type LayoutChangeEvent,
 } from 'react-native';
-import Svg, { Circle, G, Line, Polygon, Rect, Text as SvgText } from 'react-native-svg';
-import { getTopology, pips, type PlayerView } from '@rosayayla/game-core';
-import { colors, playerColors, playerStroke, terrainColors } from '../theme/colors';
+import Svg, { Circle, G, Line, Polygon } from 'react-native-svg';
+import { getTopology, type PlayerView } from '@rosayayla/game-core';
+import { makeStyles, useTheme } from '../theme';
+import { K, SKINS } from './board/skins';
+import { Text } from './Text';
+import { IconButton } from './ui';
 import {
   boardToContainer,
   boardViewBox,
@@ -27,15 +28,7 @@ import {
   type Target,
   type Transform,
 } from '../game/geometry';
-import {
-  DairyShape,
-  FountainShape,
-  HouseShape,
-  MansionShape,
-  ResourceGlyph,
-  TerrainMotif,
-  WolfShape,
-} from './glyphs';
+import { DairyShape, FountainShape, HouseShape, MansionShape } from './glyphs';
 import { tr } from '@rosayayla/game-core';
 
 export interface BoardTargets {
@@ -53,6 +46,9 @@ interface Props {
 }
 
 export function Board({ view, targets, onTarget, flashHexes = [] }: Props) {
+  const t = useTheme();
+  const skin = SKINS[t.id];
+  const styles = useStyles();
   const topo = getTopology(view.config.board.rowLengths);
   const vb = useMemo(() => boardViewBox(topo), [topo]);
   const [size, setSize] = useState({ w: 1, h: 1 });
@@ -196,9 +192,55 @@ export function Board({ view, targets, onTarget, flashHexes = [] }: Props) {
   const flash = new Set(flashHexes);
   const highlightR = 0.32 * UNIT;
 
+  const staticLayer = useMemo(
+    () => (
+      <G>
+        {skin.background(t, vb)}
+        {skin.under.map((layer, li) =>
+          view.hexes.map((h, i) => {
+            const c = topo.hexCenters[i];
+            return (
+              <G
+                key={`u${li}-${i}`}
+                transform={`translate(${c.x * UNIT} ${c.y * UNIT}) scale(${K})`}
+              >
+                {layer(t, h.terrain)}
+              </G>
+            );
+          }),
+        )}
+        {view.harbors.map((h, i) => (
+          <G key={`h${i}`}>
+            {skin.harbor(
+              t,
+              harborAnchor(topo, h.edge),
+              h.type,
+              h.type === 'generic'
+                ? view.config.harborRatio.generic
+                : view.config.harborRatio.special,
+            )}
+          </G>
+        ))}
+        {view.hexes.map((h, i) => {
+          const c = topo.hexCenters[i];
+          return (
+            <G key={`x${i}`} transform={`translate(${c.x * UNIT} ${c.y * UNIT}) scale(${K})`}>
+              {skin.tile(t, h.terrain)}
+            </G>
+          );
+        })}
+      </G>
+    ),
+    // The map itself never changes during a game; redraw it only on a new map or theme.
+    [t, skin, vb, topo, view.hexes, view.harbors, view.config],
+  );
+
+  const blockedHexes = view.seasonState?.blockedHexes ?? [];
+  const [pathOuter, pathInner] = skin.pathWidth;
+
   return (
     <View
-      style={styles.wrap}
+      style={[styles.wrap, { backgroundColor: skin.containerBg(t) }]}
       ref={containerRef}
       onLayout={onLayout}
       onTouchStart={remeasure}
@@ -212,159 +254,41 @@ export function Board({ view, targets, onTarget, flashHexes = [] }: Props) {
         pointerEvents="none"
       >
         <Svg width={size.w} height={size.h} viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}>
-          {/* Sea with a kilim-like frame */}
-          <Rect x={vb.x} y={vb.y} width={vb.w} height={vb.h} rx={24} fill={colors.sea} />
-          <Rect
-            x={vb.x + 6}
-            y={vb.y + 6}
-            width={vb.w - 12}
-            height={vb.h - 12}
-            rx={20}
-            fill="none"
-            stroke={colors.seaDark}
-            strokeWidth={3}
-            strokeDasharray="10 6"
-          />
+          {staticLayer}
 
-          {/* Harbors */}
-          {view.harbors.map((h, i) => {
-            const a = harborAnchor(topo, h.edge);
-            const ratio =
-              h.type === 'generic'
-                ? view.config.harborRatio.generic
-                : view.config.harborRatio.special;
-            return (
-              <G key={`h${i}`}>
-                <Line
-                  x1={a.ax}
-                  y1={a.ay}
-                  x2={a.x}
-                  y2={a.y}
-                  stroke={colors.ink}
-                  strokeWidth={3}
-                  strokeDasharray="4 3"
-                />
-                <Line
-                  x1={a.bx}
-                  y1={a.by}
-                  x2={a.x}
-                  y2={a.y}
-                  stroke={colors.ink}
-                  strokeWidth={3}
-                  strokeDasharray="4 3"
-                />
-                <Circle
-                  cx={a.x}
-                  cy={a.y}
-                  r={15}
-                  fill={colors.panel}
-                  stroke={colors.ink}
-                  strokeWidth={2}
-                />
-                {h.type === 'generic' ? (
-                  <SvgText
-                    x={a.x}
-                    y={a.y + 5}
-                    fontSize={13}
-                    fontWeight="bold"
-                    textAnchor="middle"
-                    fill={colors.ink}
-                  >
-                    {`${ratio}:1`}
-                  </SvgText>
-                ) : (
-                  <G>
-                    <G transform={`translate(${a.x - 9} ${a.y - 13}) scale(0.75)`}>
-                      <ResourceGlyph resource={h.type} />
-                    </G>
-                    <SvgText
-                      x={a.x}
-                      y={a.y + 13}
-                      fontSize={9}
-                      fontWeight="bold"
-                      textAnchor="middle"
-                      fill={colors.ink}
-                    >
-                      {`${ratio}:1`}
-                    </SvgText>
-                  </G>
-                )}
-              </G>
-            );
-          })}
-
-          {/* Hexes */}
+          {/* Number tokens, blocked hexes and hex targets */}
           {view.hexes.map((h, i) => {
             const c = topo.hexCenters[i];
             const cx = c.x * UNIT;
             const cy = c.y * UNIT;
-            const blocked = view.seasonState?.blockedHexes.includes(i);
             return (
-              <G key={`x${i}`}>
-                <Polygon
-                  points={hexPolygon(cx, cy, UNIT * 0.98)}
-                  fill={terrainColors[h.terrain]}
-                  stroke={colors.ink}
-                  strokeWidth={2}
-                />
-                <Polygon
-                  points={hexPolygon(cx, cy, UNIT * 0.82)}
-                  fill="none"
-                  stroke="rgba(255,253,248,0.35)"
-                  strokeWidth={2}
-                  strokeDasharray="3 4"
-                />
-                <G transform={`translate(${cx} ${cy}) scale(${UNIT})`}>
-                  <TerrainMotif terrain={h.terrain} />
-                </G>
+              <G key={`n${i}`}>
                 {h.number !== null && (
-                  <G>
-                    <Circle
-                      cx={cx}
-                      cy={cy + 10}
-                      r={15}
-                      fill={flash.has(i) ? colors.highlight : colors.panel}
-                      stroke={colors.ink}
-                      strokeWidth={1.5}
-                    />
-                    <SvgText
-                      x={cx}
-                      y={cy + 15}
-                      fontSize={15}
-                      fontWeight="bold"
-                      textAnchor="middle"
-                      fill={h.number === 6 || h.number === 8 ? colors.madder : colors.ink}
-                    >
-                      {String(h.number)}
-                    </SvgText>
-                    {Array.from({ length: pips(h.number) }, (_, k) => k).map((k, _i, arr) => (
-                      <Circle
-                        key={k}
-                        cx={cx + (k - (arr.length - 1) / 2) * 3.4}
-                        cy={cy + 20}
-                        r={1.1}
-                        fill={h.number === 6 || h.number === 8 ? colors.madder : colors.ink}
-                      />
-                    ))}
+                  <G transform={`translate(${cx} ${cy}) scale(${K})`}>
+                    {skin.token(t, h.number, flash.has(i))}
                   </G>
                 )}
-                {blocked && (
+                {blockedHexes.includes(i) && (
                   <G>
                     <Line
                       x1={cx - 20}
                       y1={cy - 20}
                       x2={cx + 20}
                       y2={cy + 20}
-                      stroke={colors.indigo}
-                      strokeWidth={4}
+                      stroke={t.c.ink}
+                      strokeOpacity={0.8}
+                      strokeWidth={5}
+                      strokeLinecap="round"
                     />
                     <Line
                       x1={cx + 20}
                       y1={cy - 20}
                       x2={cx - 20}
                       y2={cy + 20}
-                      stroke={colors.indigo}
-                      strokeWidth={4}
+                      stroke={t.c.ink}
+                      strokeOpacity={0.8}
+                      strokeWidth={5}
+                      strokeLinecap="round"
                     />
                   </G>
                 )}
@@ -372,7 +296,7 @@ export function Board({ view, targets, onTarget, flashHexes = [] }: Props) {
                   <Polygon
                     points={hexPolygon(cx, cy, UNIT * 0.9)}
                     fill="rgba(255,224,138,0.35)"
-                    stroke={colors.highlight}
+                    stroke={t.c.highlight}
                     strokeWidth={4}
                   />
                 )}
@@ -396,12 +320,13 @@ export function Board({ view, targets, onTarget, flashHexes = [] }: Props) {
           {/* Wolves */}
           {view.wolves.map((h, i) => {
             const c = topo.hexCenters[h];
+            const y = skin.wolfY(view.hexes[h].number !== null);
             return (
               <G
                 key={`w${i}`}
-                transform={`translate(${c.x * UNIT - (i ? 20 : 0)} ${c.y * UNIT - 18}) scale(15)`}
+                transform={`translate(${c.x * UNIT} ${c.y * UNIT}) scale(${K}) translate(${i ? -15 : 0} ${y})`}
               >
-                <WolfShape />
+                {skin.wolf(t)}
               </G>
             );
           })}
@@ -418,13 +343,25 @@ export function Board({ view, targets, onTarget, flashHexes = [] }: Props) {
             const y2 = vbx.y * UNIT - (vbx.y - va.y) * UNIT * 0.15;
             return (
               <G key={`p${e}`}>
+                {skin.pieceShadow && (
+                  <Line
+                    x1={x1}
+                    y1={y1 + 4}
+                    x2={x2}
+                    y2={y2 + 4}
+                    stroke="#000000"
+                    strokeOpacity={0.3}
+                    strokeWidth={pathOuter}
+                    strokeLinecap="round"
+                  />
+                )}
                 <Line
                   x1={x1}
                   y1={y1}
                   x2={x2}
                   y2={y2}
-                  stroke={playerStroke[owner]}
-                  strokeWidth={10}
+                  stroke={t.playerStroke[owner]}
+                  strokeWidth={pathOuter}
                   strokeLinecap="round"
                 />
                 <Line
@@ -432,8 +369,8 @@ export function Board({ view, targets, onTarget, flashHexes = [] }: Props) {
                   y1={y1}
                   x2={x2}
                   y2={y2}
-                  stroke={playerColors[owner]}
-                  strokeWidth={6}
+                  stroke={t.players[owner]}
+                  strokeWidth={pathInner}
                   strokeLinecap="round"
                 />
               </G>
@@ -450,9 +387,9 @@ export function Board({ view, targets, onTarget, flashHexes = [] }: Props) {
                 y1={topo.vertices[a].y * UNIT}
                 x2={topo.vertices[b].x * UNIT}
                 y2={topo.vertices[b].y * UNIT}
-                stroke={colors.highlight}
+                stroke={t.c.highlight}
                 strokeWidth={8}
-                strokeOpacity={0.85}
+                strokeOpacity={0.9}
                 strokeLinecap="round"
                 strokeDasharray="6 6"
               />
@@ -463,19 +400,20 @@ export function Board({ view, targets, onTarget, flashHexes = [] }: Props) {
           {view.buildings.map((b, v) => {
             if (!b) return null;
             const p = topo.vertices[v];
-            const props = { fill: playerColors[b.owner], stroke: playerStroke[b.owner] };
+            const scale = skin.pieceScale * (b.type === 'house' ? 1 : 1.07);
+            const props = { fill: t.players[b.owner], stroke: t.playerStroke[b.owner] };
+            const Shape =
+              b.type === 'house' ? HouseShape : b.type === 'mansion' ? MansionShape : DairyShape;
             return (
-              <G
-                key={`b${v}`}
-                transform={`translate(${p.x * UNIT} ${p.y * UNIT}) scale(${b.type === 'house' ? 14 : 15})`}
-              >
-                {b.type === 'house' ? (
-                  <HouseShape {...props} />
-                ) : b.type === 'mansion' ? (
-                  <MansionShape {...props} />
-                ) : (
-                  <DairyShape {...props} />
+              <G key={`b${v}`}>
+                {skin.pieceShadow && (
+                  <G transform={`translate(${p.x * UNIT + 2} ${p.y * UNIT + 4}) scale(${scale})`}>
+                    <Shape fill="rgba(0,0,0,0.35)" stroke="none" />
+                  </G>
                 )}
+                <G transform={`translate(${p.x * UNIT} ${p.y * UNIT}) scale(${scale})`}>
+                  <Shape {...props} />
+                </G>
               </G>
             );
           })}
@@ -489,8 +427,8 @@ export function Board({ view, targets, onTarget, flashHexes = [] }: Props) {
                 cx={p.x * UNIT}
                 cy={p.y * UNIT}
                 r={view.buildings[v] ? highlightR * 1.25 : highlightR * 0.5}
-                fill={view.buildings[v] ? 'none' : 'rgba(255,224,138,0.8)'}
-                stroke={colors.madder}
+                fill={view.buildings[v] ? 'none' : 'rgba(255,224,138,0.85)'}
+                stroke={t.id === 'night' ? '#FFFFFF' : t.c.primary}
                 strokeWidth={3}
               />
             );
@@ -503,13 +441,15 @@ export function Board({ view, targets, onTarget, flashHexes = [] }: Props) {
         </View>
       )}
       <View style={styles.zoom}>
-        <ZoomButton label="+" a11y={tr.ui.zoomIn} onPress={() => zoom(1.25)} />
-        <ZoomButton label="−" a11y={tr.ui.zoomOut} onPress={() => zoom(0.8)} />
-        <ZoomButton
-          label="◎"
-          a11y={tr.ui.resetView}
-          onPress={() => apply({ scale: 1, tx: 0, ty: 0 })}
-        />
+        <IconButton label={tr.ui.zoomIn} onPress={() => zoom(1.25)}>
+          <Text style={styles.zoomText}>+</Text>
+        </IconButton>
+        <IconButton label={tr.ui.zoomOut} onPress={() => zoom(0.8)}>
+          <Text style={styles.zoomText}>−</Text>
+        </IconButton>
+        <IconButton label={tr.ui.resetView} onPress={() => apply({ scale: 1, tx: 0, ty: 0 })}>
+          <Text style={styles.zoomText}>◎</Text>
+        </IconButton>
       </View>
     </View>
   );
@@ -519,49 +459,18 @@ function clampScale(s: number): number {
   return Math.max(0.7, Math.min(3, s));
 }
 
-function ZoomButton({
-  label,
-  a11y,
-  onPress,
-}: {
-  label: string;
-  a11y: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityLabel={a11y}
-      accessibilityRole="button"
-      onPress={onPress}
-      style={styles.zoomBtn}
-    >
-      <Text style={styles.zoomText}>{label}</Text>
-    </Pressable>
-  );
-}
-
-const styles = StyleSheet.create({
-  wrap: { flex: 1, overflow: 'hidden', backgroundColor: colors.bgDark },
+const useStyles = makeStyles((t) => ({
+  wrap: { flex: 1, overflow: 'hidden' },
   zoom: { position: 'absolute', right: 8, bottom: 8, gap: 6 },
-  zoomBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.panel,
-    borderWidth: 2,
-    borderColor: colors.ink,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  zoomText: { fontSize: 20, fontWeight: 'bold', color: colors.ink },
+  zoomText: { fontSize: 20, fontWeight: '700', color: t.c.ink },
   hint: {
     position: 'absolute',
     top: 8,
     alignSelf: 'center',
-    backgroundColor: 'rgba(59,36,24,0.75)',
+    backgroundColor: t.dark ? 'rgba(242,181,68,0.92)' : 'rgba(30,20,14,0.78)',
     paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: 12,
   },
-  hintText: { color: colors.white, fontWeight: '600' },
-});
+  hintText: { color: t.dark ? '#2A1D05' : '#FFFDF8', fontWeight: '600' },
+}));

@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import Svg from 'react-native-svg';
 import { tr } from '@rosayayla/game-core';
@@ -7,9 +7,11 @@ import { Button, Screen, Title } from '../components/ui';
 import { Logo } from '../components/Logo';
 import { hasSavedGame, useLocalGame } from '../game/localGame';
 import { useSettings } from '../game/settings';
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme';
+import { Text } from '../components/Text';
 
 export default function MainMenu() {
+  const { c } = useTheme();
   const [saved, setSaved] = useState(false);
   const resume = useLocalGame((s) => s.resume);
   const tutorialDone = useSettings((s) => s.tutorialDone);
@@ -53,7 +55,7 @@ export default function MainMenu() {
       />
       <Button label={tr.ui.howToPlay} variant="ghost" onPress={() => router.push('/rules')} />
       <Button label={tr.ui.settings} variant="ghost" onPress={() => router.push('/settings')} />
-      <Text style={{ textAlign: 'center', color: colors.inkSoft, marginTop: 12, fontSize: 12 }}>
+      <Text style={{ textAlign: 'center', color: c.onBgSoft, marginTop: 12, fontSize: 12 }}>
         v0.1
       </Text>
     </Screen>
