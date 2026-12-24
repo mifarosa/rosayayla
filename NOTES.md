@@ -228,9 +228,19 @@ bakır 34.5; ayrıca peynirden ≈29 bedava seçim. Mevsim başına üretim: ort
   - Tahta çizimi `components/board/skins.tsx`: tema başına deniz/arka plan, karo, sayı pulu,
     liman ve kurt. Karolar S=33 yarıçaplı yerel kutuda çizilir, `K = UNIT/S` ile ölçeklenir.
     Dokunma/yakınlaştırma kodu temadan bağımsız.
-  - Oyun ekranı alt paneli `hud.tsx` → `ActionPanel`; düzen temaya göre değişir. Ana buton
-    zar atılabiliyorsa `roll`, değilse `end-turn`. Kayıt (`open-log`) butonu üstteki mevsim
-    çubuğunda. Son kayıt satırı `last-move`.
+  - Oyun ekranı (24.12.2026, tek elle dikey oyun için yeniden düzenlendi):
+    - Üst: mevsim çubuğu (kayıt butonu `open-log`) ve tüm temalarda aynı yükseklikte (~54 px)
+      oyuncu çipleri (`player-<seat>`): baş harf, ad, `puan/winPoints`, eldeki kart sayısı;
+      ödül/bot/muhtar simgeleri yalnızca geçerliyse. Sırası gelen oyuncunun çipi renkli çerçeveli.
+    - Tahta arada kalan tüm alanı alır (iPhone 13'te ~300 → ~370 px; köşe hedefleri arası en
+      az 19–23 → 28 px). Son hamle tahtanın altında 3 sn'lik bir balonda (`last-move`).
+    - Alt panel (`ActionPanel`): durum satırı (zar + `status` + sağda ana buton), el (`hand`,
+      kaynak değişince `+N`/`−N` rozeti), araç satırı. Ana buton zar atılabiliyorsa `roll`
+      (arkasında nabız gibi atan hale), kendi ana turunda `end-turn`; kurulumda ve rakip
+      turunda gizli.
+    - Araç satırı: tek dokunuşla inşa `build-path|house|mansion|dairy` (oyuncu renginde parça +
+      maliyet; tekrar dokununca iptal), `trade`, `cards`. "Kart al" (`build-devCard`) Kartlar
+      penceresinde. Eski İnşa penceresi kaldırıldı; maliyetler `dialogs.tsx` → `buildOptions`.
   - Web'de `accessibilityState` HTML'e yansımıyor; seçim durumları için `aria-checked` kullan.
 - Testler: `apps/client/test/` (Vitest: geometri, skor, log), `apps/client/e2e/` (Playwright:
   kurulum + bir tur + bot turları; service worker ile çevrimdışı açılış). CI'da `e2e-web` işi.

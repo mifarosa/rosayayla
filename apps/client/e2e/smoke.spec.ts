@@ -66,7 +66,12 @@ test('opens, sets up and plays a turn against bots', async ({ page }) => {
 
   await resolveInterrupts(page, 5);
   await expect(page.getByTestId('end-turn')).toBeEnabled({ timeout: 20_000 });
+  // One-tap build tools sit under the hand; the main button is hidden on other players' turns.
+  for (const key of ['path', 'house', 'mansion', 'dairy']) {
+    await expect(page.getByTestId(`build-${key}`)).toBeVisible();
+  }
   await page.getByTestId('end-turn').click();
+  await expect(page.getByTestId('end-turn')).toBeHidden({ timeout: 10_000 });
   // Bots play their turns and it comes back to us (answering offers / wolf decisions meanwhile).
   await expect
     .poll(

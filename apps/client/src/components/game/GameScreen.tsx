@@ -1,37 +1,41 @@
 // The in-game screen. Works with any GameController (local bots or online).
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
+  RESOURCES,
   activePendingFor,
   format,
   getLegalActions,
   tr,
   type Action,
   type EventCardType,
+  type ResourceCounts,
   type Season,
 } from '@rosayayla/game-core';
 import { Board, type BoardTargets } from '../Board';
 import { Backdrop, Button, Sheet } from '../ui';
 import { Text } from '../Text';
-import { makeStyles } from '../../theme';
+import { makeStyles, useTheme } from '../../theme';
 import type { GameController } from '../../game/controller';
 import { producingHexes } from '../../game/logText';
 import { useSettings } from '../../game/settings';
 import type { Target } from '../../game/geometry';
 import {
-  BuildSheet,
   DevCardsSheet,
   DiscardSheet,
   IncomingOfferSheet,
   PickSheet,
   TradeSheet,
   VictimSheet,
+  buildOptions,
   type BuildMode,
 } from './dialogs';
 import {
   ActionPanel,
+  MoveToast,
+  type Deltas,
   Dice,
   EventBanner,
   GameLog,
@@ -43,7 +47,7 @@ import {
 } from './hud';
 
 type Mode = BuildMode | 'dog' | null;
-type SheetKind = 'build' | 'trade' | 'cards' | 'log' | 'season' | null;
+type SheetKind = 'trade' | 'cards' | 'log' | 'season' | null;
 
 const EMPTY: BoardTargets = { vertices: [], edges: [], hexes: [] };
 
@@ -63,8 +67,34 @@ export function GameScreen({ ctrl, header }: { ctrl: GameController; header?: Re
   const wide = width >= 900;
   const s = useStyles();
   const hud = useHudStyles();
+  const theme = useTheme();
 
   const legal = useMemo(() => (view ? getLegalActions(view, me) : []), [view, me]);
+
+  // "+2 / −1" on the hand whenever my resources change (production, trades, theft).
+  const [deltas, setDeltas] = useState<Deltas | null>(null);
+  const prevRes = useRef<ResourceCounts | null>(null);
+  useEffect(() => {
+    const res = view && view.me !== null ? view.players[view.me].resources : null;
+    if (!res) return;
+    const prev = prevRes.current;
+    prevRes.current = { ...res };
+    if (!prev) return;
+    const d: Deltas = {};
+    let changed = false;
+    for (const r of RESOURCES) {
+      if (res[r] !== prev[r]) {
+        d[r] = res[r] - prev[r];
+        changed = true;
+      }
+    }
+    if (changed) setDeltas(d);
+  }, [view]);
+  useEffect(() => {
+    if (!deltas) return;
+    const timer = setTimeout(() => setDeltas(null), 1800);
+    return () => clearTimeout(timer);
+  }, [deltas]);
 
   // React to new events: season banner, producing hex highlight.
   useEffect(() => {
@@ -171,7 +201,7 @@ export function GameScreen({ ctrl, header }: { ctrl: GameController; header?: Re
       if (!myTurn) return format(tr.ui.waitingFor, { name: view.players[view.current].name });
       return view.setup?.expect === 'house' ? tr.ui.placeHouse : tr.ui.placePath;
     }
-    if (mode) return `${tr.pieces[mode === 'dog' ? 'devCard' : mode]} · ${tr.ui.choosePlacement}`;
+    if (mode) return `${tr.pieces[mode === 'dog' ? 'devCard' : mode]}: ${tr.ui.choosePlacement}`;
     if (myTurn) return tr.ui.yourTurn;
     return format(tr.ui.waitingFor, { name: view.players[view.current].name });
   })();
@@ -186,7 +216,9 @@ export function GameScreen({ ctrl, header }: { ctrl: GameController; header?: Re
       <Text style={hud.status} testID="status" numberOfLines={2}>
         {statusText}
       </Text>
-      {(freePaths > 0 && view.phase === 'main') || turnSecondsLeft !== null ? (
+      {mode && mode !== 'dog' ? (
+        <Text style={hud.statusSub}>{tr.ui.tapToCancel}</Text>
+      ) : (freePaths > 0 && view.phase === 'main') || turnSecondsLeft !== null ? (
         <Text style={hud.statusSub}>
           {freePaths > 0 && view.phase === 'main' ? format(tr.ui.freePaths, { n: freePaths }) : ''}
           {turnSecondsLeft !== null && (
@@ -218,7 +250,29 @@ export function GameScreen({ ctrl, header }: { ctrl: GameController; header?: Re
 
   const rolling = has('rollDice');
   const busy = !myTurn || view.phase !== 'main' || !!view.pending.length;
-  const lastMove = ctrl.log.length ? ctrl.log[ctrl.log.length - 1].text : null;
+  const lastEntry = ctrl.log.length ? ctrl.log[ctrl.log.length - 1] : null;
+  const builds = buildOptions(view, legal).map((b) => ({
+    ...b,
+    enabled: b.enabled && !busy && !rolling && !view.tradeOffer,
+  }));
+  const primary = rolling
+    ? {
+        kind: 'roll' as const,
+        disabled: false,
+        onPress: () => ctrl.dispatch({ player: me, type: 'rollDice' }),
+      }
+    : myTurn && view.phase === 'main'
+      ? {
+          kind: 'end' as const,
+          disabled: !has('endTurn'),
+          onPress: () => {
+            setMode(null);
+            ctrl.dispatch({ player: me, type: 'endTurn' });
+          },
+        }
+      : null;
+  const myCards =
+    (view.players[meSeat].devCards?.length ?? 0) + (view.players[meSeat].newDevCards?.length ?? 0);
 
   return (
     <SafeAreaView style={s.fill} edges={['top', 'bottom']}>
@@ -233,6 +287,7 @@ export function GameScreen({ ctrl, header }: { ctrl: GameController; header?: Re
       <View style={[s.fill, wide && { flexDirection: 'row' }]}>
         <View style={s.fill}>
           <Board view={view} targets={targets} onTarget={onTarget} flashHexes={flash} />
+          {!wide && <MoveToast entry={lastEntry} />}
         </View>
         {wide && (
           <View style={s.sideLog}>
@@ -243,6 +298,7 @@ export function GameScreen({ ctrl, header }: { ctrl: GameController; header?: Re
       </View>
       <ActionPanel
         status={status}
+        statusColor={!myTurn && view.phase !== 'gameOver' ? theme.players[view.current] : null}
         dice={
           <Dice
             dice={view.dice}
@@ -250,35 +306,19 @@ export function GameScreen({ ctrl, header }: { ctrl: GameController; header?: Re
             animate={animations && ctrl.lastEvents.some((e) => e.type === 'diceRolled')}
           />
         }
-        lastMove={wide ? null : lastMove}
         alerts={alerts}
-        hand={<Hand view={view} />}
-        actions={{
-          primary: rolling
-            ? {
-                kind: 'roll',
-                disabled: false,
-                onPress: () => ctrl.dispatch({ player: me, type: 'rollDice' }),
-              }
-            : {
-                kind: 'end',
-                disabled: !has('endTurn'),
-                onPress: () => {
-                  setMode(null);
-                  ctrl.dispatch({ player: me, type: 'endTurn' });
-                },
-              },
-          build: {
-            disabled: busy || rolling,
-            active: !!mode,
-            onPress: () => (mode ? setMode(null) : setSheet('build')),
-          },
-          trade: {
-            disabled: busy || rolling || !!view.tradeOffer,
-            onPress: () => setSheet('trade'),
-          },
-          cards: { onPress: () => setSheet('cards') },
+        hand={<Hand view={view} deltas={deltas} />}
+        primary={primary}
+        animate={animations}
+        seat={meSeat}
+        builds={builds}
+        mode={mode}
+        onBuild={(key) => setMode(mode === key ? null : key)}
+        trade={{
+          disabled: busy || rolling || !!view.tradeOffer,
+          onPress: () => setSheet('trade'),
         }}
+        cards={{ count: myCards, onPress: () => setSheet('cards') }}
       />
 
       {banner && animations && (
@@ -290,21 +330,6 @@ export function GameScreen({ ctrl, header }: { ctrl: GameController; header?: Re
         />
       )}
 
-      {sheet === 'build' && (
-        <BuildSheet
-          view={view}
-          legal={legal}
-          onClose={() => setSheet(null)}
-          onPick={(m) => {
-            setMode(m);
-            setSheet(null);
-          }}
-          onBuyCard={() => {
-            ctrl.dispatch({ player: me, type: 'buyDevCard' });
-            setSheet(null);
-          }}
-        />
-      )}
       {sheet === 'trade' && !view.tradeOffer && (
         <TradeSheet view={view} dispatch={ctrl.dispatch} onClose={() => setSheet(null)} />
       )}

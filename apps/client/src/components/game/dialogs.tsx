@@ -18,7 +18,6 @@ import {
   tr,
   VP_CARDS,
   type Action,
-  type CostKey,
   type DevCardType,
   type PlayerView,
   type Resource,
@@ -40,66 +39,19 @@ function myRes(view: PlayerView): ResourceCounts {
 
 export type BuildMode = 'path' | 'house' | 'mansion' | 'dairy';
 
-export function BuildSheet({
-  view,
-  legal,
-  onPick,
-  onBuyCard,
-  onClose,
-}: {
-  view: PlayerView;
-  legal: Action[];
-  onPick: (m: BuildMode) => void;
-  onBuyCard: () => void;
-  onClose: () => void;
-}) {
-  const { c } = useTheme();
+/** What each build tool costs right now (winter discounts included) and whether it can be used. */
+export function buildOptions(
+  view: PlayerView,
+  legal: Action[],
+): { key: BuildMode; enabled: boolean; cost: ResourceCounts }[] {
   const has = (t: Action['type']) => legal.some((a) => a.type === t);
-  const winter = isWinterPricing(view);
-  const items: { key: CostKey; mode?: BuildMode; enabled: boolean }[] = [
-    { key: 'path', mode: 'path', enabled: has('buildPath') },
-    { key: 'house', mode: 'house', enabled: has('buildHouse') },
-    { key: 'mansion', mode: 'mansion', enabled: has('upgradeMansion') },
-    { key: 'dairy', mode: 'dairy', enabled: has('upgradeDairy') },
-    { key: 'devCard', enabled: has('buyDevCard') },
+  const items: [BuildMode, Action['type']][] = [
+    ['path', 'buildPath'],
+    ['house', 'buildHouse'],
+    ['mansion', 'upgradeMansion'],
+    ['dairy', 'upgradeDairy'],
   ];
-  return (
-    <Sheet visible title={tr.ui.build} onClose={onClose} testID="build-sheet">
-      {items.map((it) => {
-        const cost = costOf(view, it.key);
-        const normal = toCounts(view.config.costs[it.key]);
-        const struck = emptyCounts();
-        if (winter) for (const r of RESOURCES) struck[r] = Math.max(0, normal[r] - cost[r]);
-        return (
-          <Pressable
-            key={it.key}
-            testID={`build-${it.key}`}
-            disabled={!it.enabled}
-            onPress={() => (it.mode ? onPick(it.mode) : onBuyCard())}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !it.enabled }}
-            style={{
-              borderWidth: 2,
-              borderColor: it.enabled ? c.primary : c.line,
-              borderRadius: 12,
-              padding: 10,
-              opacity: it.enabled ? 1 : 0.5,
-              gap: 4,
-              minHeight: 44,
-            }}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text style={{ fontSize: 17, fontWeight: '800', color: c.ink, flex: 1 }}>
-                {tr.pieces[it.key]}
-              </Text>
-              <CostRow cost={cost} struck={struck} />
-            </View>
-            <Text style={{ fontSize: 13, color: c.inkSoft }}>{tr.pieceDescriptions[it.key]}</Text>
-          </Pressable>
-        );
-      })}
-    </Sheet>
-  );
+  return items.map(([key, type]) => ({ key, enabled: has(type), cost: costOf(view, key) }));
 }
 
 // ---------------------------------------------------------------------------
@@ -505,6 +457,14 @@ export function DevCardsSheet({
   onDog: () => void;
   onClose: () => void;
 }) {
+  const canBuy = legal.some((a) => a.type === 'buyDevCard');
+  const cardCost = costOf(view, 'devCard');
+  const winter = isWinterPricing(view);
+  const struck = emptyCounts();
+  if (winter) {
+    const normal = toCounts(view.config.costs.devCard);
+    for (const r of RESOURCES) struck[r] = Math.max(0, normal[r] - cardCost[r]);
+  }
   const { c } = useTheme();
   const styles = useUiStyles();
   const me = view.players[view.me!];
@@ -608,6 +568,19 @@ export function DevCardsSheet({
   for (const c of fresh) freshGrouped.set(c, (freshGrouped.get(c) ?? 0) + 1);
   return (
     <Sheet visible title={tr.ui.devCards} onClose={onClose} testID="cards-sheet">
+      <View style={[styles.row, { justifyContent: 'space-between' }]}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={{ fontSize: 13, color: c.inkSoft }}>{tr.pieceDescriptions.devCard}</Text>
+          <CostRow cost={cardCost} struck={struck} />
+        </View>
+        <Button
+          testID="build-devCard"
+          small
+          label={tr.ui.buyCard}
+          disabled={!canBuy}
+          onPress={() => dispatch({ player, type: 'buyDevCard' })}
+        />
+      </View>
       {cards.length + fresh.length === 0 && <Text style={styles.body}>{tr.ui.noCards}</Text>}
       {[...grouped.entries()].map(([c, n]) => renderCard(c, n, false))}
       {[...freshGrouped.entries()].map(([c, n]) => renderCard(c, n, true))}

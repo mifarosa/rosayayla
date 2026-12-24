@@ -1,18 +1,22 @@
 // Heads-up display pieces: season bar, scoreboard, hand, dice, action panel and event banner.
-// Each piece follows the active theme; the action panel also changes its layout per theme.
+// Each piece follows the active theme. Laid out for one-handed portrait play on phones.
 
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import Animated, {
   Easing,
   FadeInDown,
+  FadeOut,
   FadeOutUp,
+  ZoomIn,
+  cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
+  withRepeat,
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, { G } from 'react-native-svg';
+import Svg, { G, Line } from 'react-native-svg';
 import {
   RESOURCES,
   activeEvent,
@@ -26,10 +30,11 @@ import {
 } from '@rosayayla/game-core';
 import { makeStyles, useTheme, type Theme } from '../../theme';
 import {
-  CardGlyph,
+  DairyShape,
   DieFace,
   HouseShape,
   Icon,
+  MansionShape,
   ResourceIcon,
   SeasonGlyph,
   type IconName,
@@ -114,19 +119,11 @@ export function SeasonBar({
 
 // ---------------------------------------------------------------------------
 
-function Meta({ icon, n, color }: { icon: IconName; n: number | string; color: string }) {
-  const s = useStyles();
-  return (
-    <View style={s.metaItem}>
-      <Icon name={icon} size={11} color={color} strokeWidth={2.4} />
-      <Text style={[s.metaText, { color }]}>{n}</Text>
-    </View>
-  );
-}
-
+/** One compact chip per player: who it is, points toward the goal, cards in hand. */
 export function Scoreboard({ view, botSeats }: { view: PlayerView; botSeats: boolean[] }) {
   const t = useTheme();
   const s = useStyles();
+  const goal = view.config.winPoints;
   return (
     <View style={s.scoreRow} testID="scoreboard">
       {view.players.map((p, seat) => {
@@ -135,107 +132,66 @@ export function Scoreboard({ view, botSeats }: { view: PlayerView; botSeats: boo
         const name = seat === view.me ? tr.ui.you : p.name;
         const points =
           p.totalPoints !== null && p.totalPoints !== p.visiblePoints
-            ? `${p.visiblePoints} (${p.totalPoints})`
-            : String(p.visiblePoints);
+            ? p.totalPoints
+            : p.visiblePoints;
         const label = [
-          `${p.name}, ${p.visiblePoints} ${tr.ui.points}`,
+          `${p.name}, ${points}/${goal} ${tr.ui.points}`,
           `${p.resourceCount} ${tr.ui.cards}`,
           `${p.devCardCount} ${tr.ui.devCards}`,
           `${tr.ui.longestPathShort} ${p.longestPath}`,
-          `${tr.ui.shepherdDogs} ${p.playedDogs}`,
           botSeats[seat] ? 'bot' : '',
           view.awards.longestPath === seat ? tr.awards.longestPath : '',
           view.awards.strongestFold === seat ? tr.awards.strongestFold : '',
           headman ? tr.ui.headmanBadge : '',
+          active ? tr.ui.currentTurn : '',
         ]
           .filter(Boolean)
           .join(', ');
-        const metaColor = t.id === 'tabletop' ? t.c.onBgSoft : t.c.inkSoft;
-        const meta = (
-          <View style={s.metaRow}>
-            <Meta icon="hand" n={p.resourceCount} color={metaColor} />
-            <Meta icon="scroll" n={p.devCardCount} color={metaColor} />
-            <Meta icon="path" n={p.longestPath} color={metaColor} />
-            {p.playedDogs > 0 && <Meta icon="dog" n={p.playedDogs} color={metaColor} />}
-          </View>
-        );
-        const badges = (
-          <>
-            {botSeats[seat] && <Icon name="bot" size={12} color={metaColor} />}
-            {view.awards.longestPath === seat && (
-              <Icon name="trophy" size={12} color={t.c.accent} strokeWidth={2.4} />
-            )}
-            {view.awards.strongestFold === seat && (
-              <Icon name="dog" size={12} color={t.c.accent} strokeWidth={2.4} />
-            )}
-            {headman && <Icon name="medal" size={12} color={t.c.accent} strokeWidth={2.4} />}
-          </>
-        );
-
-        if (t.id === 'tabletop') {
-          return (
-            <View key={p.id} style={s.avatarCell} accessibilityLabel={label}>
-              <View
-                style={[
-                  s.avatar,
-                  {
-                    backgroundColor: t.players[seat],
-                    borderColor: active ? t.c.accent : t.c.panel,
-                  },
-                ]}
-              >
-                <Text
-                  display
-                  style={[s.avatarInitial, { color: seat === 2 ? t.c.ink : '#FFFFFF' }]}
-                >
-                  {name.slice(0, 1).toLocaleUpperCase('tr')}
-                </Text>
-                <View style={s.avatarScore}>
-                  <Text style={s.avatarScoreText}>{points}</Text>
-                </View>
-              </View>
-              <View style={s.nameRow}>
-                <Text style={[s.avatarName, active && { color: t.c.accent }]} numberOfLines={1}>
-                  {name}
-                </Text>
-                {badges}
-              </View>
-              {meta}
-            </View>
-          );
-        }
-
         return (
           <View
             key={p.id}
+            testID={`player-${seat}`}
             style={[
               s.playerChip,
-              active &&
-                t.id === 'kilim' && { borderColor: t.c.primary, backgroundColor: '#FFF4D6' },
-              active &&
-                t.id === 'night' && { borderColor: t.players[seat], backgroundColor: '#27324A' },
+              active && {
+                borderColor: seat === 2 ? t.c.accent : t.players[seat],
+                borderWidth: 2.5,
+              },
             ]}
             accessibilityLabel={label}
           >
-            <View style={s.nameRow}>
-              {t.id === 'kilim' ? (
-                <Svg width={16} height={16} viewBox="-1.2 -1.2 2.4 2.4">
-                  <G>
-                    <HouseShape fill={t.players[seat]} stroke={t.playerStroke[seat]} />
-                  </G>
-                </Svg>
-              ) : (
-                <View style={[s.dot, { backgroundColor: t.players[seat] }]} />
-              )}
+            <View
+              style={[
+                s.avatar,
+                { backgroundColor: t.players[seat], borderColor: t.playerStroke[seat] },
+              ]}
+            >
+              <Text style={[s.avatarInitial, { color: seat === 2 ? '#2E1E12' : '#FFFFFF' }]}>
+                {name.slice(0, 1).toLocaleUpperCase('tr')}
+              </Text>
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={s.playerName} numberOfLines={1}>
                 {name}
               </Text>
-              {badges}
+              <View style={s.pointsRow}>
+                <Text style={s.points}>{points}</Text>
+                <Text style={s.goal}>/{goal}</Text>
+                <View style={{ flex: 1 }} />
+                <Icon name="hand" size={11} color={t.c.inkSoft} strokeWidth={2.4} />
+                <Text style={s.metaText}>{p.resourceCount}</Text>
+              </View>
             </View>
-            <Text style={s.playerPoints}>
-              {points} {tr.ui.points}
-            </Text>
-            {meta}
+            <View style={s.badges}>
+              {botSeats[seat] && <Icon name="bot" size={11} color={t.c.inkSoft} />}
+              {view.awards.longestPath === seat && (
+                <Icon name="path" size={11} color={t.c.accent} strokeWidth={2.8} />
+              )}
+              {view.awards.strongestFold === seat && (
+                <Icon name="dog" size={11} color={t.c.accent} strokeWidth={2.6} />
+              )}
+              {headman && <Icon name="medal" size={11} color={t.c.accent} strokeWidth={2.6} />}
+            </View>
           </View>
         );
       })}
@@ -245,77 +201,44 @@ export function Scoreboard({ view, botSeats }: { view: PlayerView; botSeats: boo
 
 // ---------------------------------------------------------------------------
 
-const SHORT: Record<Resource, string> = {
-  lumber: 'lumber',
-  brick: 'brick',
-  sheep: 'sheep',
-  wheat: 'wheat',
-  copper: 'copper',
-};
+export type Deltas = Partial<Record<Resource, number>>;
 
-export function Hand({ view }: { view: PlayerView }) {
+/** The player's resources. `deltas` shows a short "+2" / "−1" after production or trades. */
+export function Hand({ view, deltas }: { view: PlayerView; deltas?: Deltas | null }) {
   const t = useTheme();
   const s = useStyles();
   const me = view.me;
   if (me === null) return null;
   const res = view.players[me].resources!;
-  const cards =
-    (view.players[me].devCards?.length ?? 0) + (view.players[me].newDevCards?.length ?? 0);
   return (
     <View style={s.hand} testID="hand">
       {RESOURCES.map((r) => {
         const n = res[r];
-        const label = `${tr.resources[r]} ${n}`;
-        if (t.id === 'tabletop') {
-          return (
-            <View
-              key={SHORT[r]}
-              style={[s.handCard, n === 0 && s.handCardEmpty]}
-              accessibilityLabel={label}
-            >
-              <View style={{ opacity: n ? 1 : 0.4 }}>
-                <ResourceIcon resource={r} size={28} />
-              </View>
-              <View style={[s.handCount, n === 0 && { backgroundColor: '#6F5F42' }]}>
-                <Text style={s.handCountText}>{n}</Text>
-              </View>
-            </View>
-          );
-        }
+        const d = deltas?.[r] ?? 0;
         return (
           <View
-            key={SHORT[r]}
-            style={[s.handTile, n === 0 && s.handTileEmpty]}
-            accessibilityLabel={label}
+            key={r}
+            testID={`hand-${r}`}
+            style={[s.handTile, n === 0 && s.handTileEmpty, d > 0 && s.handTileGain]}
+            accessibilityLabel={`${tr.resources[r]} ${n}`}
           >
-            <View style={{ opacity: n ? 1 : 0.45 }}>
-              <ResourceIcon resource={r} size={t.id === 'night' ? 22 : 24} />
+            <View style={{ opacity: n ? 1 : 0.4 }}>
+              <ResourceIcon resource={r} size={26} />
             </View>
             <Text style={[s.handTileText, n === 0 && { color: t.c.inkSoft }]}>{n}</Text>
+            {d !== 0 && (
+              <Animated.View
+                entering={ZoomIn.duration(250)}
+                exiting={FadeOut.duration(300)}
+                style={[s.delta, { backgroundColor: d > 0 ? t.c.ok : t.c.danger }]}
+                pointerEvents="none"
+              >
+                <Text style={s.deltaText}>{d > 0 ? `+${d}` : `−${-d}`}</Text>
+              </Animated.View>
+            )}
           </View>
         );
       })}
-      <View
-        style={t.id === 'tabletop' ? [s.handCard, s.devCard] : [s.handTile, s.devTile]}
-        accessibilityLabel={`${tr.ui.devCards} ${cards}`}
-      >
-        <Svg
-          width={t.id === 'tabletop' ? 28 : 22}
-          height={t.id === 'tabletop' ? 28 : 22}
-          viewBox="0 0 24 24"
-        >
-          <CardGlyph />
-        </Svg>
-        {t.id === 'tabletop' ? (
-          <View style={[s.handCount, cards === 0 && { backgroundColor: '#6F5F42' }]}>
-            <Text style={s.handCountText}>{cards}</Text>
-          </View>
-        ) : (
-          <Text style={[s.handTileText, { color: t.id === 'kilim' ? t.c.onSecondary : t.c.ink }]}>
-            {cards}
-          </Text>
-        )}
-      </View>
     </View>
   );
 }
@@ -342,7 +265,7 @@ export function Dice({
   dice,
   seq,
   animate,
-  size = 30,
+  size = 34,
 }: {
   dice: [number, number] | null;
   seq: number;
@@ -366,9 +289,9 @@ export function Dice({
   if (!dice) return null;
   return (
     <Animated.View
-      style={[{ flexDirection: 'row', gap: 4 }, style]}
+      style={[{ flexDirection: 'row', gap: 4, alignItems: 'center' }, style]}
       testID="dice"
-      accessibilityLabel={`${dice[0]} + ${dice[1]}`}
+      accessibilityLabel={`${dice[0]} + ${dice[1]} = ${dice[0] + dice[1]}`}
     >
       <DieFace value={dice[0]} size={size} />
       <DieFace value={dice[1]} size={size} color="#F6E6C8" />
@@ -378,260 +301,298 @@ export function Dice({
 
 // ---------------------------------------------------------------------------
 
-export interface ActionState {
-  /** The big button: roll when rolling is the next step, otherwise end the turn. */
-  primary: { kind: 'roll' | 'end'; disabled: boolean; onPress: () => void };
-  build: { disabled: boolean; active: boolean; onPress: () => void };
-  trade: { disabled: boolean; onPress: () => void };
-  cards: { onPress: () => void };
-  /** Only for layouts that keep the log button down here. */
-  log?: () => void;
+export type BuildKey = 'path' | 'house' | 'mansion' | 'dairy';
+
+export interface BuildOption {
+  key: BuildKey;
+  enabled: boolean;
+  cost: Record<Resource, number>;
 }
 
-function PrimaryButton({ a }: { a: ActionState['primary'] }) {
+export interface PrimaryAction {
+  kind: 'roll' | 'end';
+  disabled: boolean;
+  onPress: () => void;
+}
+
+/** Big button in the thumb zone. Rolling pulses gently so the next step is obvious. */
+function PrimaryButton({ a, animate }: { a: PrimaryAction; animate: boolean }) {
   const t = useTheme();
   const s = useStyles();
   const roll = a.kind === 'roll';
+  const pulse = useSharedValue(1);
+  useEffect(() => {
+    if (roll && animate && !a.disabled) {
+      pulse.value = withRepeat(
+        withSequence(withTiming(1.06, { duration: 550 }), withTiming(1, { duration: 550 })),
+        -1,
+      );
+    } else {
+      cancelAnimation(pulse);
+      pulse.value = 1;
+    }
+  }, [roll, animate, a.disabled]);
+  // The halo behind the button breathes; the button itself stays still so it is easy to hit.
+  const pulseStyle = useAnimatedStyle(() => ({
+    opacity: (pulse.value - 1) * 9,
+    transform: [{ scaleX: 1 + (pulse.value - 1) * 1.6 }, { scaleY: 1 + (pulse.value - 1) * 3.2 }],
+  }));
   const label = roll ? tr.ui.rollDice : tr.ui.endTurn;
-  const testID = roll ? 'roll' : 'end-turn';
-  if (t.id === 'tabletop') {
-    return (
+  const bg = roll ? t.c.primary : t.c.secondary;
+  const fg = roll ? t.c.onPrimary : t.c.onSecondary;
+  const night = t.id === 'night';
+  return (
+    <View>
+      <Animated.View
+        pointerEvents="none"
+        style={[s.halo, { backgroundColor: night ? t.c.accent : t.c.primary }, pulseStyle]}
+      />
       <Pressable
-        testID={testID}
+        testID={roll ? 'roll' : 'end-turn'}
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityState={{ disabled: a.disabled }}
         disabled={a.disabled}
         onPress={a.onPress}
         style={({ pressed }) => [
-          s.ttPrimaryWrap,
-          { opacity: a.disabled ? 0.45 : 1 },
-          pressed && { transform: [{ translateY: 2 }] },
+          s.primary,
+          { backgroundColor: night && roll ? t.c.accent : bg, opacity: a.disabled ? 0.4 : 1 },
+          t.id === 'tabletop' && {
+            borderBottomWidth: pressed ? 2 : 4,
+            borderBottomColor: roll ? t.c.primaryDark : t.c.secondaryDark,
+            transform: [{ translateY: pressed ? 2 : 0 }],
+          },
+          t.id === 'kilim' && { borderWidth: 2, borderColor: t.c.ink },
+          pressed && t.id !== 'tabletop' && { opacity: 0.85 },
         ]}
       >
-        <View
-          style={[
-            s.ttPrimary,
-            roll ? null : { backgroundColor: t.c.secondary, borderBottomColor: t.c.secondaryDark },
-          ]}
-        >
-          {roll ? (
-            <>
-              <View style={{ transform: [{ rotate: '-8deg' }] }}>
-                <DieFace value={3} size={34} />
-              </View>
-              <View style={{ transform: [{ rotate: '10deg' }] }}>
-                <DieFace value={5} size={34} />
-              </View>
-            </>
-          ) : (
-            <Icon name="check" size={34} color="#FFFFFF" strokeWidth={3} />
-          )}
-        </View>
-        <Text style={[s.ttPrimaryLabel, !roll && { color: t.c.secondary }]}>{label}</Text>
+        <Icon
+          name={roll ? 'dice' : 'check'}
+          size={20}
+          color={night && roll ? t.c.onAccent : fg}
+          strokeWidth={2.4}
+        />
+        <Text style={[s.primaryLabel, { color: night && roll ? t.c.onAccent : fg }]}>{label}</Text>
       </Pressable>
-    );
-  }
-  const night = t.id === 'night';
+    </View>
+  );
+}
+
+const PIECE: Record<BuildKey, (p: { fill: string; stroke: string }) => React.ReactElement> = {
+  path: ({ fill, stroke }) => (
+    <G>
+      <Line
+        x1={-0.9}
+        y1={0.7}
+        x2={0.9}
+        y2={-0.7}
+        stroke={stroke}
+        strokeWidth={0.62}
+        strokeLinecap="round"
+      />
+      <Line
+        x1={-0.9}
+        y1={0.7}
+        x2={0.9}
+        y2={-0.7}
+        stroke={fill}
+        strokeWidth={0.36}
+        strokeLinecap="round"
+      />
+    </G>
+  ),
+  house: (p) => <HouseShape {...p} />,
+  mansion: (p) => <MansionShape {...p} />,
+  dairy: (p) => <DairyShape {...p} />,
+};
+
+/** A build tile: the piece in the player's color and what it costs. One tap starts placing. */
+function BuildButton({
+  opt,
+  seat,
+  active,
+  onPress,
+}: {
+  opt: BuildOption;
+  seat: number;
+  active: boolean;
+  onPress: () => void;
+}) {
+  const t = useTheme();
+  const s = useStyles();
+  const Piece = PIECE[opt.key];
+  const cost = RESOURCES.filter((r) => opt.cost[r] > 0);
   return (
     <Pressable
-      testID={testID}
+      testID={`build-${opt.key}`}
       accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: a.disabled }}
-      disabled={a.disabled}
-      onPress={a.onPress}
+      accessibilityLabel={`${tr.pieces[opt.key]}: ${cost
+        .map((r) => `${opt.cost[r]} ${tr.resources[r]}`)
+        .join(', ')}`}
+      accessibilityState={{ disabled: !opt.enabled, selected: active }}
+      disabled={!opt.enabled && !active}
+      onPress={onPress}
       style={({ pressed }) => [
-        night ? s.nightPrimary : s.kilimPrimary,
-        !roll && !night && { backgroundColor: t.c.secondary },
-        { opacity: a.disabled ? 0.4 : pressed ? 0.85 : 1 },
+        s.tool,
+        active && { backgroundColor: t.c.selected, borderColor: t.c.selected },
+        { opacity: !opt.enabled && !active ? 0.38 : pressed ? 0.8 : 1 },
       ]}
     >
-      {night && (
-        <Icon name={roll ? 'dice' : 'check'} size={24} color={t.c.onAccent} strokeWidth={2.2} />
-      )}
-      <Text
-        style={[s.primaryLabel, { color: night ? t.c.onAccent : t.c.onPrimary }]}
-        numberOfLines={1}
-      >
-        {label}
-      </Text>
+      <Svg width={26} height={24} viewBox="-1.3 -1.25 2.6 2.4">
+        <Piece fill={t.players[seat]} stroke={t.playerStroke[seat]} />
+      </Svg>
+      <View style={s.costRow}>
+        {cost.map((r) => (
+          <View key={r} style={s.costItem}>
+            <ResourceIcon resource={r} size={11} />
+            {opt.cost[r] > 1 && (
+              <Text style={[s.costN, active && { color: t.c.onSelected }]}>{opt.cost[r]}</Text>
+            )}
+          </View>
+        ))}
+      </View>
     </Pressable>
   );
 }
 
-function SecondaryButton({
+function ToolButton({
   label,
   icon,
   disabled,
-  active,
+  badge,
   onPress,
   testID,
 }: {
   label: string;
   icon: IconName;
   disabled?: boolean;
-  active?: boolean;
+  badge?: number;
   onPress: () => void;
-  testID?: string;
+  testID: string;
 }) {
   const t = useTheme();
   const s = useStyles();
-  const fg = active ? t.c.onSelected : t.c.ink;
-  if (t.id === 'tabletop') {
-    return (
-      <Pressable
-        testID={testID}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityState={{ disabled: !!disabled, selected: !!active }}
-        disabled={disabled}
-        onPress={onPress}
-        style={[s.roundBtnWrap, { opacity: disabled ? 0.4 : 1 }]}
-      >
-        <View style={[s.roundBtn, active && { backgroundColor: t.c.selected }]}>
-          <Icon name={icon} size={22} color={fg} />
-        </View>
-        <Text style={s.roundBtnLabel}>{label}</Text>
-      </Pressable>
-    );
-  }
   return (
     <Pressable
       testID={testID}
       accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: !!disabled, selected: !!active }}
+      accessibilityLabel={badge ? `${label} (${badge})` : label}
+      accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [
-        s.secBtn,
-        active && { backgroundColor: t.c.selected, borderColor: t.c.selected },
-        { opacity: disabled ? 0.4 : pressed ? 0.85 : 1 },
-      ]}
+      style={({ pressed }) => [s.tool, { opacity: disabled ? 0.38 : pressed ? 0.8 : 1 }]}
     >
-      {t.id === 'night' && <Icon name={icon} size={18} color={fg} />}
-      <Text style={[s.secBtnText, { color: fg }]} numberOfLines={1}>
+      <Icon name={icon} size={20} color={t.c.ink} />
+      <Text style={s.toolLabel} numberOfLines={1}>
         {label}
       </Text>
+      {!!badge && (
+        <View style={s.toolBadge}>
+          <Text style={s.toolBadgeText}>{badge}</Text>
+        </View>
+      )}
     </Pressable>
   );
 }
 
-/** Bottom panel of the game screen: status, hand, last move and the action buttons. */
+/**
+ * Bottom panel of the game screen, laid out for one-handed portrait play:
+ * status and the main button on top, the hand in the middle, the tools at the bottom.
+ */
 export function ActionPanel({
   status,
+  statusColor,
   dice,
-  lastMove,
   alerts,
   hand,
-  actions,
+  primary,
+  animate,
+  seat,
+  builds,
+  mode,
+  onBuild,
+  trade,
+  cards,
 }: {
   status: React.ReactNode;
+  statusColor: string | null;
   dice: React.ReactNode;
-  lastMove: string | null;
   alerts: React.ReactNode;
   hand: React.ReactNode;
-  actions: ActionState;
+  primary: PrimaryAction | null;
+  animate: boolean;
+  seat: number;
+  builds: BuildOption[];
+  mode: string | null;
+  onBuild: (key: BuildKey) => void;
+  trade: { disabled: boolean; onPress: () => void };
+  cards: { count: number; onPress: () => void };
 }) {
-  const t = useTheme();
   const s = useStyles();
-  const last = lastMove ? (
-    <View
-      style={s.lastMove}
-      testID="last-move"
-      accessibilityLabel={`${tr.ui.lastMove}: ${lastMove}`}
-    >
-      <View style={s.lastDot} />
-      <Text style={s.lastText} numberOfLines={1}>
-        {lastMove}
-      </Text>
-    </View>
-  ) : null;
-  const build = (
-    <SecondaryButton
-      testID="build"
-      label={tr.ui.build}
-      icon="build"
-      disabled={actions.build.disabled}
-      active={actions.build.active}
-      onPress={actions.build.onPress}
-    />
-  );
-  const trade = (
-    <SecondaryButton
-      testID="trade"
-      label={tr.ui.trade}
-      icon="trade"
-      disabled={actions.trade.disabled}
-      onPress={actions.trade.onPress}
-    />
-  );
-  const cards = (
-    <SecondaryButton
-      testID="cards"
-      label={tr.ui.devCards}
-      icon="cards"
-      onPress={actions.cards.onPress}
-    />
-  );
-
-  if (t.id === 'tabletop') {
-    return (
-      <View style={s.panel}>
-        <View style={s.statusRow}>
-          {dice}
-          <View style={{ flex: 1 }}>{status}</View>
-        </View>
-        {alerts}
-        {hand}
-        {last}
-        <View style={s.ttActions}>
-          {build}
-          {trade}
-          <PrimaryButton a={actions.primary} />
-          {cards}
-          {actions.log && (
-            <SecondaryButton testID="open-log" label={tr.ui.log} icon="log" onPress={actions.log} />
-          )}
-        </View>
-      </View>
-    );
-  }
-  if (t.id === 'night') {
-    return (
-      <View style={s.panel}>
-        <View style={s.statusRow}>
-          {dice}
-          <View style={{ flex: 1 }}>{status}</View>
-          <PrimaryButton a={actions.primary} />
-        </View>
-        {alerts}
-        {hand}
-        {last}
-        <View style={s.actions}>
-          {build}
-          {trade}
-          {cards}
-        </View>
-      </View>
-    );
-  }
   return (
     <View style={s.panel}>
-      {last}
       <View style={s.statusRow}>
+        {statusColor && <View style={[s.turnDot, { backgroundColor: statusColor }]} />}
         {dice}
         <View style={{ flex: 1 }}>{status}</View>
+        {primary && <PrimaryButton a={primary} animate={animate} />}
       </View>
       {alerts}
       {hand}
-      <View style={s.actions}>
-        {build}
-        {trade}
-        {cards}
-        <PrimaryButton a={actions.primary} />
+      <View style={s.tools}>
+        {builds.map((b) => (
+          <BuildButton
+            key={b.key}
+            opt={b}
+            seat={seat}
+            active={mode === b.key}
+            onPress={() => onBuild(b.key)}
+          />
+        ))}
+        <View style={s.toolGap} />
+        <ToolButton
+          testID="trade"
+          label={tr.ui.trade}
+          icon="trade"
+          disabled={trade.disabled}
+          onPress={trade.onPress}
+        />
+        <ToolButton
+          testID="cards"
+          label={tr.ui.devCards}
+          icon="cards"
+          badge={cards.count}
+          onPress={cards.onPress}
+        />
       </View>
+    </View>
+  );
+}
+
+/** Short-lived note about the latest move, floating over the bottom of the board. */
+export function MoveToast({ entry }: { entry: LogEntry | null }) {
+  const s = useStyles();
+  const [shown, setShown] = useState<LogEntry | null>(null);
+  useEffect(() => {
+    if (!entry) return;
+    setShown(entry);
+    const timer = setTimeout(() => setShown(null), 3200);
+    return () => clearTimeout(timer);
+  }, [entry?.id]);
+  if (!shown) return null;
+  return (
+    <View style={s.toastWrap} pointerEvents="none">
+      <Animated.View
+        key={shown.id}
+        entering={FadeInDown.duration(250)}
+        exiting={FadeOut.duration(250)}
+        style={s.toast}
+        testID="last-move"
+      >
+        <Text style={s.toastText} numberOfLines={2}>
+          {shown.text}
+        </Text>
+      </Animated.View>
     </View>
   );
 }
@@ -760,19 +721,27 @@ const useStyles = makeStyles((t) => {
   const kilim = t.id === 'kilim';
   const tabletop = t.id === 'tabletop';
   const night = t.id === 'night';
+  const raised = tabletop
+    ? {
+        shadowColor: '#2E1E12',
+        shadowOpacity: 0.25,
+        shadowRadius: 0,
+        shadowOffset: { width: 0, height: 2 },
+        elevation: 2,
+      }
+    : {};
   return {
     seasonBar: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
       paddingHorizontal: 12,
-      paddingVertical: 6,
-      backgroundColor: tabletop ? 'transparent' : night ? c.bg : c.bg,
-      minHeight: 52,
+      paddingVertical: 2,
+      minHeight: 48,
     },
     seasonPress: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
     seasonText: {
-      fontSize: tabletop ? 22 : 17,
+      fontSize: tabletop ? 20 : 17,
       fontWeight: '700',
       color: tabletop ? c.title : c.ink,
     },
@@ -784,240 +753,170 @@ const useStyles = makeStyles((t) => {
       flexShrink: 1,
     },
     eventPillText: { fontWeight: '700', fontSize: 13 },
-    scoreRow: { flexDirection: 'row', gap: 6, paddingHorizontal: 10, paddingBottom: 8 },
+
+    // Scoreboard
+    scoreRow: { flexDirection: 'row', gap: 5, paddingHorizontal: 8, paddingBottom: 6 },
     playerChip: {
       flex: 1,
       minWidth: 0,
-      gap: 1,
-      borderWidth: night ? 1 : 2,
-      borderColor: night ? c.line : '#D9C4A3',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      minHeight: 48,
+      paddingLeft: 5,
+      paddingRight: 4,
+      paddingVertical: 4,
       borderRadius: night ? 12 : 10,
-      paddingHorizontal: 6,
-      paddingVertical: 5,
-      backgroundColor: night ? c.panel : c.panel,
-    },
-    nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4, minWidth: 0 },
-    dot: { width: 9, height: 9, borderRadius: 5 },
-    playerName: { flexShrink: 1, fontSize: 12.5, fontWeight: '600', color: c.ink },
-    playerPoints: { fontSize: 12.5, fontWeight: '700', color: kilim ? c.primary : c.accent },
-    metaRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 6, rowGap: 0 },
-    metaItem: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-    metaText: { fontSize: 11, color: c.inkSoft },
-    avatarCell: { flex: 1, minWidth: 0, alignItems: 'center', gap: 2 },
-    avatar: {
-      width: 46,
-      height: 46,
-      borderRadius: 23,
-      borderWidth: 3,
-      alignItems: 'center',
-      justifyContent: 'center',
-      shadowColor: '#000',
-      shadowOpacity: 0.35,
-      shadowRadius: 0,
-      shadowOffset: { width: 0, height: 3 },
-      elevation: 3,
-    },
-    avatarInitial: { fontSize: 19 },
-    avatarScore: {
-      position: 'absolute',
-      right: -8,
-      bottom: -5,
-      minWidth: 22,
-      height: 22,
-      paddingHorizontal: 4,
-      borderRadius: 11,
+      borderWidth: night ? 1 : kilim ? 2 : 0,
+      borderColor: night ? c.line : '#D9C4A3',
       backgroundColor: c.panel,
+      ...raised,
+    },
+    avatar: {
+      width: 24,
+      height: 24,
+      borderRadius: 12,
       borderWidth: 1.5,
-      borderColor: c.ink,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    avatarScoreText: { fontSize: 11, fontWeight: '800', color: c.ink },
-    avatarName: { flexShrink: 1, fontSize: 12, fontWeight: '700', color: c.title },
-    hand: { flexDirection: 'row', gap: tabletop ? 0 : 5, justifyContent: 'space-between' },
+    avatarInitial: { fontSize: 12, fontWeight: '800' },
+    playerName: { fontSize: 12, fontWeight: '600', color: c.ink },
+    pointsRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+    points: { fontSize: 17, lineHeight: 20, fontWeight: '800', color: kilim ? c.primary : c.ink },
+    goal: { fontSize: 11, color: c.inkSoft, marginRight: 2 },
+    metaText: { fontSize: 11, color: c.inkSoft, fontWeight: '600' },
+    badges: { position: 'absolute', top: 2, right: 3, flexDirection: 'row', gap: 1 },
+    nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4, minWidth: 0 },
+
+    // Hand
+    hand: { flexDirection: 'row', gap: 6 },
     handTile: {
       flex: 1,
-      flexDirection: night ? 'row' : 'column',
+      flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: night ? 4 : 1,
-      minHeight: 44,
-      paddingVertical: night ? 0 : 4,
-      borderRadius: night ? 12 : 8,
+      gap: 4,
+      minHeight: 46,
+      borderRadius: night ? 12 : 10,
       borderWidth: night ? 1 : 1.5,
-      borderColor: night ? c.line : c.ink,
-      backgroundColor: night ? c.surface : c.surface,
+      borderColor: night ? c.line : tabletop ? '#B89D6E' : c.ink,
+      backgroundColor: c.surface,
+      ...raised,
     },
     handTileEmpty: {
       backgroundColor: night ? c.panel : '#EFE3CF',
-      borderColor: night ? c.line : '#CDB794',
+      borderColor: night ? c.line : '#D2BF9C',
     },
-    devTile: {
-      backgroundColor: night ? 'rgba(176,124,255,0.18)' : c.secondary,
-      borderColor: night ? '#4B3D73' : c.secondary,
-    },
-    handTileText: { fontSize: 15, fontWeight: '700', color: c.ink },
-    handCard: {
-      width: 46,
-      height: 58,
-      borderRadius: 6,
-      backgroundColor: c.surface,
-      borderWidth: 1.5,
-      borderColor: '#B89D6E',
-      alignItems: 'center',
-      justifyContent: 'center',
-      shadowColor: '#2E1E12',
-      shadowOpacity: 0.25,
-      shadowRadius: 0,
-      shadowOffset: { width: 0, height: 2 },
-      elevation: 2,
-      marginTop: 8,
-    },
-    handCardEmpty: { backgroundColor: '#EADCC0', borderColor: '#D2BF9C' },
-    devCard: { backgroundColor: '#2F4E73', borderColor: '#1D3350' },
-    handCount: {
+    handTileGain: { borderColor: c.ok, borderWidth: 2 },
+    handTileText: { fontSize: 17, fontWeight: '800', color: c.ink },
+    delta: {
       position: 'absolute',
-      top: -9,
-      right: -8,
-      minWidth: 22,
-      height: 22,
-      paddingHorizontal: 4,
-      borderRadius: 11,
-      backgroundColor: c.primary,
+      top: -10,
+      right: -4,
+      minWidth: 24,
+      height: 20,
+      paddingHorizontal: 5,
+      borderRadius: 10,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    handCountText: { fontSize: 12, fontWeight: '800', color: '#FFFFFF' },
+    deltaText: { fontSize: 12, fontWeight: '800', color: '#FFFFFF' },
+
+    // Panel
     panel: {
-      gap: 10,
-      paddingHorizontal: 12,
-      paddingTop: tabletop ? 14 : 10,
-      paddingBottom: 10,
+      gap: 8,
+      paddingHorizontal: 10,
+      paddingTop: 8,
+      paddingBottom: 8,
       backgroundColor: c.panel,
       ...(tabletop
         ? {
-            borderTopLeftRadius: 22,
-            borderTopRightRadius: 22,
+            borderTopLeftRadius: 20,
+            borderTopRightRadius: 20,
             shadowColor: '#000',
             shadowOpacity: 0.3,
             shadowRadius: 0,
-            shadowOffset: { width: 0, height: -4 },
+            shadowOffset: { width: 0, height: -3 },
             elevation: 6,
           }
         : night
           ? {
-              marginHorizontal: 8,
-              marginBottom: 8,
-              borderRadius: 22,
+              marginHorizontal: 6,
+              marginBottom: 6,
+              borderRadius: 20,
               borderWidth: 1,
               borderColor: c.line,
             }
           : { borderTopWidth: 2, borderTopColor: c.line }),
     },
-    statusRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
-    status: {
-      fontSize: tabletop ? 18 : 17,
-      fontWeight: '700',
-      color: c.ink,
-    },
+    statusRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
+    turnDot: { width: 10, height: 10, borderRadius: 5 },
+    status: { fontSize: 16, fontWeight: '700', color: c.ink },
     statusSub: { fontSize: 13, color: c.inkSoft },
-    timer: { fontSize: 14, fontWeight: '700', color: c.primary },
-    lastMove: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      paddingHorizontal: tabletop ? 2 : 10,
-      paddingVertical: tabletop ? 0 : 7,
-      borderRadius: night ? 12 : 8,
-      backgroundColor: tabletop ? 'transparent' : night ? '#172033' : '#EFE3CF',
-    },
-    lastDot: {
-      width: 8,
-      height: 8,
-      borderRadius: 4,
-      backgroundColor: night ? '#4C9AFF' : c.secondary,
-    },
-    lastText: {
-      flex: 1,
-      fontSize: 13,
-      color: night ? c.inkSoft : '#5A4334',
-      fontWeight: tabletop ? '700' : '400',
-    },
-    actions: { flexDirection: 'row', gap: 6 },
-    secBtn: {
-      flex: 1,
-      minHeight: 50,
-      borderRadius: night ? 14 : 12,
-      borderWidth: night ? 1 : 2,
-      borderColor: night ? c.line : c.ink,
-      backgroundColor: night ? c.surface : c.surface,
-      alignItems: 'center',
-      justifyContent: 'center',
-      flexDirection: 'row',
-      gap: 6,
-      paddingHorizontal: 4,
-    },
-    secBtnText: { fontSize: 15, fontWeight: '600' },
-    kilimPrimary: {
-      flex: 1.5,
-      minHeight: 50,
-      borderRadius: 12,
-      borderWidth: 2,
-      borderColor: c.ink,
-      backgroundColor: c.primary,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 6,
-      paddingHorizontal: 6,
-    },
-    nightPrimary: {
-      minHeight: 56,
-      borderRadius: 18,
-      backgroundColor: c.accent,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 8,
+    timer: { fontSize: 13, fontWeight: '700', color: c.primary },
+    primary: {
+      minHeight: 48,
+      minWidth: 118,
       paddingHorizontal: 16,
-      borderWidth: 5,
-      borderColor: 'rgba(242,181,68,0.22)',
-    },
-    primaryLabel: { fontSize: 16, fontWeight: '700' },
-    ttActions: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
-    roundBtnWrap: { alignItems: 'center', gap: 4, minWidth: 50 },
-    roundBtn: {
-      width: 48,
-      height: 48,
-      borderRadius: 24,
-      backgroundColor: c.surface,
-      borderWidth: 1.5,
-      borderColor: '#B89D6E',
-      alignItems: 'center',
-      justifyContent: 'center',
-      shadowColor: '#2E1E12',
-      shadowOpacity: 0.25,
-      shadowRadius: 0,
-      shadowOffset: { width: 0, height: 3 },
-      elevation: 3,
-    },
-    roundBtnLabel: { fontSize: 12, fontWeight: '700', color: c.ink },
-    ttPrimaryWrap: { alignItems: 'center', gap: 4 },
-    ttPrimary: {
+      borderRadius: night ? 16 : t.radius,
       flexDirection: 'row',
-      gap: 4,
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      minWidth: 104,
-      minHeight: 58,
       alignItems: 'center',
       justifyContent: 'center',
-      borderRadius: 16,
-      backgroundColor: c.primary,
-      borderBottomWidth: 4,
-      borderBottomColor: c.primaryDark,
+      gap: 6,
     },
-    ttPrimaryLabel: { fontSize: 14, fontWeight: '800', color: c.primary },
+    primaryLabel: { fontSize: 16, fontWeight: '800' },
+    halo: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      top: 0,
+      bottom: 0,
+      borderRadius: night ? 16 : t.radius,
+    },
+    tools: { flexDirection: 'row', gap: 5, alignItems: 'stretch' },
+    toolGap: { width: 3 },
+    tool: {
+      flex: 1,
+      minHeight: 54,
+      paddingVertical: 4,
+      borderRadius: night ? 12 : 10,
+      borderWidth: night ? 1 : tabletop ? 1.5 : 2,
+      borderColor: night ? c.line : tabletop ? '#B89D6E' : c.ink,
+      backgroundColor: c.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 3,
+      ...raised,
+    },
+    toolLabel: { fontSize: 11, fontWeight: '700', color: c.ink },
+    toolBadge: {
+      position: 'absolute',
+      top: -7,
+      right: -5,
+      minWidth: 20,
+      height: 20,
+      paddingHorizontal: 4,
+      borderRadius: 10,
+      backgroundColor: c.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    toolBadgeText: { fontSize: 11, fontWeight: '800', color: c.onPrimary },
+    costRow: { flexDirection: 'row', gap: 1, alignItems: 'center' },
+    costItem: { flexDirection: 'row', alignItems: 'center' },
+    costN: { fontSize: 10, fontWeight: '800', color: c.inkSoft, marginLeft: -1 },
+    // Leaves the right edge free for the zoom buttons.
+    toastWrap: { position: 'absolute', left: 8, right: 64, bottom: 10, alignItems: 'center' },
+    toast: {
+      maxWidth: '82%',
+      paddingHorizontal: 14,
+      paddingVertical: 7,
+      borderRadius: 14,
+      backgroundColor: 'rgba(20,16,12,0.82)',
+    },
+    toastText: { fontSize: 13, color: '#FFFDF5', textAlign: 'center', fontWeight: '600' },
+
     bannerWrap: {
       position: 'absolute',
       top: 70,
