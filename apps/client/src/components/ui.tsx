@@ -49,9 +49,12 @@ export function Backdrop({ width, height }: { width: number; height: number }) {
 export function Screen({
   children,
   scroll = true,
+  footer,
 }: {
   children: React.ReactNode;
   scroll?: boolean;
+  /** Pinned below the scrolling content, e.g. an ad banner. */
+  footer?: React.ReactNode;
 }) {
   const { width, height } = useWindowDimensions();
   const styles = useUiStyles();
@@ -65,6 +68,7 @@ export function Screen({
       ) : (
         <View style={[styles.column, { flex: 1 }]}>{children}</View>
       )}
+      {footer}
     </SafeAreaView>
   );
 }

@@ -1,5 +1,6 @@
 import React from 'react';
 import { View } from 'react-native';
+import { AdBanner } from '../ads/AdBanner';
 import { router } from 'expo-router';
 import Svg, { G } from 'react-native-svg';
 import { RESOURCES, tr } from '@rosayayla/game-core';
@@ -10,7 +11,7 @@ import { Text } from '../components/Text';
 export default function RulesScreen() {
   const styles = useUiStyles();
   return (
-    <Screen>
+    <Screen footer={<AdBanner />}>
       <Title>{tr.ui.rules}</Title>
       <Panel>
         <View style={styles.row}>

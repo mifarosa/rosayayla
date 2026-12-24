@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { format, tr } from '@rosayayla/game-core';
 import { Button, Panel, Screen, TextField, Title, useUiStyles } from '../components/ui';
+import { AdBanner } from '../ads/AdBanner';
 import { lastRoomCode, useOnlineGame } from '../game/onlineGame';
 import { useSettings } from '../game/settings';
 import { useTheme } from '../theme';
@@ -34,7 +35,7 @@ export default function OnlineMenu() {
   const nick = name.trim() || tr.ui.defaultName;
 
   return (
-    <Screen>
+    <Screen footer={<AdBanner />}>
       <Title sub={tr.ui.onlineIntro}>{tr.ui.online}</Title>
       <Panel>
         <Text style={styles.label}>{tr.ui.nickname}</Text>

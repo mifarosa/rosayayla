@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { TextInput, View } from 'react-native';
+import { AdBanner } from '../ads/AdBanner';
 import { router } from 'expo-router';
 import { tr, type BotKind, type GameMode } from '@rosayayla/game-core';
 import { Button, Chip, Panel, Screen, Title, useUiStyles } from '../components/ui';
@@ -20,7 +21,7 @@ export default function SetupScreen() {
   const [board, setBoard] = useState<'random' | 'starter'>('random');
 
   return (
-    <Screen>
+    <Screen footer={<AdBanner />}>
       <Title>{tr.ui.newGame}</Title>
       <Panel>
         <Text style={styles.label}>{tr.ui.yourName}</Text>

@@ -4,6 +4,7 @@ import { router, useFocusEffect } from 'expo-router';
 import Svg from 'react-native-svg';
 import { tr } from '@rosayayla/game-core';
 import { Button, Screen, Title } from '../components/ui';
+import { AdBanner } from '../ads/AdBanner';
 import { Logo } from '../components/Logo';
 import { hasSavedGame, useLocalGame } from '../game/localGame';
 import { useSettings } from '../game/settings';
@@ -21,7 +22,7 @@ export default function MainMenu() {
     }, []),
   );
   return (
-    <Screen>
+    <Screen footer={<AdBanner />}>
       <View style={{ alignItems: 'center', marginTop: 24 }}>
         <Svg width={160} height={160} viewBox="0 0 100 100">
           <Logo />

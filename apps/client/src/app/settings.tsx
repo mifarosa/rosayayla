@@ -6,10 +6,12 @@ import { Button, Chip, Panel, Screen, Title, useUiStyles } from '../components/u
 import { useSettings, type BotSpeed } from '../game/settings';
 import { Text } from '../components/Text';
 import { ThemePicker } from '../components/ThemePicker';
+import { showPrivacyOptions, useAds } from '../ads';
 
 export default function SettingsScreen() {
   const styles = useUiStyles();
   const s = useSettings();
+  const privacyOptions = useAds((a) => a.privacyOptions);
   const speeds: [BotSpeed, string][] = [
     ['slow', tr.ui.slow],
     ['normal', tr.ui.normalSpeed],
@@ -55,6 +57,14 @@ export default function SettingsScreen() {
         variant="ghost"
         onPress={() => s.set({ tutorialDone: false })}
       />
+      {privacyOptions && (
+        <Button
+          testID="privacy-options"
+          label={tr.ui.privacyOptions}
+          variant="ghost"
+          onPress={() => void showPrivacyOptions()}
+        />
+      )}
       <Button label={tr.ui.back} variant="ghost" onPress={() => router.back()} />
     </Screen>
   );

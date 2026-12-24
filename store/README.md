@@ -14,6 +14,8 @@ Google Play ve App Store için Türkçe metinler. Karakter sınırları her dosy
 | `release-notes.txt`     | Play: Sürüm notları (500) · App Store: What's New (4000)                   |
 | `privacy-policy.md`     | Gizlilik politikası; web'de `https://rosayayla.mifarosa.com/gizlilik.html` |
 
-Kategori önerisi: Oyunlar → Strateji (ikincil: Masa oyunu). Yaş sınırı: 3+/4+ (şiddet, reklam,
-uygulama içi satın alma yok). Ekran görüntüleri: web sürümünden telefon boyutunda alınabilir
+Kategori önerisi: Oyunlar → Strateji (ikincil: Masa oyunu). Yaş sınırı: Play'de "Hedef kitle"
+13+ seç (reklam olduğu için 13 yaş altını hedefleme; çocuk hedefleyen uygulamalar Aileler
+politikasına girer), App Store'da 9+ ya da 12+ (şiddet ve uygulama içi satın alma yok; reklam
+var, reklam içeriği uygulamada "PG" ile sınırlı). Ekran görüntüleri: web sürümünden telefon boyutunda alınabilir
 (`apps/client` → `pnpm build:web`, tarayıcıda 1080×1920 / 1290×2796).

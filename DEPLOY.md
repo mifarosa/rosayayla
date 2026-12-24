@@ -169,9 +169,11 @@ derleme profilleri `apps/client/eas.json`, mağaza metinleri `store/` klasörün
 3. Mağaza girişi: `store/title.txt`, `store/short-description.txt`, `store/full-description.txt`;
    simge 512×512 (`apps/client/public/icons/icon-512.png`), öne çıkan görsel 1024×500 ve en az 2 ekran
    görüntüsü.
-4. Uygulama içeriği: gizlilik politikası URL'si `https://rosayayla.mifarosa.com/gizlilik.html`, reklam
-   yok, içerik derecelendirme anketi (şiddet yok), hedef kitle, veri güvenliği formu (takma ad ve oyun
-   verisi "uygulama işlevselliği" amacıyla toplanır, şifrelenerek aktarılır, paylaşılmaz).
+4. Uygulama içeriği: gizlilik politikası URL'si `https://rosayayla.mifarosa.com/gizlilik.html`,
+   **reklam var**, içerik derecelendirme anketi (şiddet yok), hedef kitle 13+, veri güvenliği formu:
+   takma ad ve oyun verisi "uygulama işlevselliği" amacıyla toplanır; ayrıca AdMob için "Cihaz veya
+   diğer kimlikler" (reklam kimliği) ve "Uygulama etkinliği", amaç "Reklam veya pazarlama", Google ile
+   paylaşılır. Uygulama `AD_ID` iznini AdMob üzerinden zaten bildirir.
 5. İlk paket: `eas build --profile production --platform android`, çıkan `.aab`'yi **Dahili test**
    kanalına elle yükle (Play ilk yüklemenin elle yapılmasını ister).
 6. Sonraki sürümler için otomatik gönderim istersen: Play Console → Kurulum → API erişimi → hizmet
@@ -192,9 +194,47 @@ derleme profilleri `apps/client/eas.json`, mağaza metinleri `store/` klasörün
 4. `eas submit --platform ios --profile production` ile TestFlight'a gönder.
 5. Mağaza sayfası: `store/title.txt`, `store/subtitle.txt`, `store/promotional-text.txt`,
    `store/full-description.txt`, `store/keywords.txt`; gizlilik politikası URL'si yukarıdaki; uygulama
-   gizliliği: "Kullanıcı içeriği / Oyun içeriği — uygulama işlevselliği, kimlikle ilişkilendirilmez,
-   izleme yok"; yaş derecelendirmesi 4+; şifreleme sorusu: hayır (`ITSAppUsesNonExemptEncryption: false`
+   gizliliği: "Kullanıcı içeriği / Oyun içeriği — uygulama işlevselliği, kimlikle ilişkilendirilmez";
+   AdMob için "Tanımlayıcılar → Cihaz kimliği", "Kullanım verileri → Reklam verileri", "Konum →
+   Yaklaşık konum (IP)" — üçüncü taraf reklamcılık, **izleme için kullanılır**; yaş derecelendirmesi
+   9+ ya da 12+; şifreleme sorusu: hayır (`ITSAppUsesNonExemptEncryption: false`
    zaten ayarlı). Ekran görüntüleri: 6,9" (1290×2796) ve 13" iPad.
+
+### 7.3a Reklamlar (Google AdMob)
+
+Reklam yalnızca iOS ve Android uygulamasında var, web sürümünde yok. Yerleşim: menü ekranlarının
+(ana menü, oyun kurulumu, kurallar, online, sonuç) altında uyarlanabilir şerit; bitmiş bir oyunun
+sonuç ekranından çıkarken tam ekran reklam (ilk biten oyun reklamsız, iki tam ekran reklam arası en
+az 5 dakika). Oyun sırasında hiç reklam yok. Kurallar `apps/client/src/ads/policy.ts`'te.
+
+1. <https://admob.google.com> → hesap aç (ödeme ve vergi bilgileri AdMob'da girilir).
+2. **Uygulamalar → Uygulama ekle**: iOS ve Android için ayrı ayrı `RosaYayla`. Her biri bir
+   **uygulama kimliği** verir (`ca-app-pub-…~…`).
+3. Her uygulamada iki **reklam birimi** oluştur: "Banner" ve "Geçiş reklamı (Interstitial)". Her
+   biri `ca-app-pub-…/…` biçiminde bir kimlik verir.
+4. **Gizlilik ve mesajlar**: GDPR mesajı oluştur (Avrupa için zorunlu) ve iOS için "IDFA açıklama
+   mesajı"nı aç; uygulama bu mesajları açılışta kendisi gösterir.
+5. Bu kimlikler gizli değildir (uygulamanın içinde yer alırlar). EAS'te `production` ortamına
+   değişken olarak ekle (expo.dev → proje → Environment variables, ya da
+   `eas env:create --environment production`):
+
+   | Değişken                                 | Değer                          |
+   | ---------------------------------------- | ------------------------------ |
+   | `ADMOB_ANDROID_APP_ID`                   | Android uygulama kimliği (`~`) |
+   | `ADMOB_IOS_APP_ID`                       | iOS uygulama kimliği (`~`)     |
+   | `EXPO_PUBLIC_ADMOB_ANDROID_BANNER`       | Android banner birimi (`/`)    |
+   | `EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL` | Android geçiş birimi (`/`)     |
+   | `EXPO_PUBLIC_ADMOB_IOS_BANNER`           | iOS banner birimi (`/`)        |
+   | `EXPO_PUBLIC_ADMOB_IOS_INTERSTITIAL`     | iOS geçiş birimi (`/`)         |
+
+   Bunlar yoksa geliştirme ve `preview` derlemeleri Google'ın test reklamlarını gösterir; bir
+   `production` derlemesi reklamsız çıkar (derleme günlüğünde uyarı görünür).
+
+6. **app-ads.txt**: AdMob → Uygulamalar → app-ads.txt'deki satırı
+   `apps/client/public/app-ads.txt` dosyasına koy ve mağaza sayfasındaki geliştirici web sitesi
+   olarak `https://rosayayla.mifarosa.com` ver; dosya sitenin kökünde yayınlanır.
+7. Kendi telefonunda gerçek reklamlara tıklama (hesap kapatılabilir). Test için `preview` derlemesi
+   kullan ya da AdMob'da cihazını test cihazı olarak ekle.
 
 ### 7.4 Sürüm yükseltme
 

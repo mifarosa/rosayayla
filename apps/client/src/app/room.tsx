@@ -10,6 +10,8 @@ import type { GameController } from '../game/controller';
 import { shareLink, useOnlineGame } from '../game/onlineGame';
 import { useTheme } from '../theme';
 import { Text } from '../components/Text';
+import { AdBanner } from '../ads/AdBanner';
+import { showInterstitialAfterGame, useAds } from '../ads';
 
 function Lobby() {
   const t = useTheme();
@@ -162,7 +164,10 @@ export default function RoomRoute() {
 
   useEffect(() => {
     if (online.view?.phase === 'gameOver') {
-      const t = setTimeout(() => setShowResult(true), 1800);
+      const t = setTimeout(() => {
+        setShowResult(true);
+        useAds.getState().gameFinished();
+      }, 1800);
       return () => clearTimeout(t);
     }
   }, [online.view?.phase]);
@@ -189,13 +194,14 @@ export default function RoomRoute() {
   const view = online.view!;
   if (showResult) {
     return (
-      <Screen>
+      <Screen footer={<AdBanner />}>
         <ResultTitle view={view} />
         <ScoreBreakdown view={view} />
         <Button
           label={tr.ui.mainMenu}
           onPress={() => {
             online.leave();
+            showInterstitialAfterGame();
             router.replace('/');
           }}
         />

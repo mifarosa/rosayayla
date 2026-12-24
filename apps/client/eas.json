@@ -23,7 +23,8 @@
       "distribution": "internal",
       "android": { "buildType": "apk" },
       "env": {
-        "EXPO_PUBLIC_SERVER_URL": "https://rosayayla.mifarosa.com/ws"
+        "EXPO_PUBLIC_SERVER_URL": "https://rosayayla.mifarosa.com/ws",
+        "EXPO_PUBLIC_ADMOB_TEST": "1"
       }
     },
     "production": {

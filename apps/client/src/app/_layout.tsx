@@ -9,6 +9,7 @@ import { useSettings } from '../game/settings';
 import { registerServiceWorker } from '../pwa';
 import { FONT_FILES } from '../theme/fonts';
 import { useTheme } from '../theme';
+import { startAds } from '../ads';
 
 export default function RootLayout() {
   const load = useSettings((s) => s.load);
@@ -23,9 +24,14 @@ export default function RootLayout() {
     void SystemUI.setBackgroundColorAsync(t.c.bg).catch(() => undefined);
   }, [t.c.bg]);
 
+  // Consent and ads start once the first screen is up, so the consent form never covers a blank app.
+  const ready = settingsLoaded && (fontsLoaded || !!fontError);
+  useEffect(() => {
+    if (ready) void startAds();
+  }, [ready]);
+
   // Wait for the saved theme and its fonts so the first frame is already right.
   // A font error must not block the game: system fonts are used then.
-  const ready = settingsLoaded && (fontsLoaded || !!fontError);
   return (
     <SafeAreaProvider>
       <StatusBar style={t.dark || t.id === 'tabletop' ? 'light' : 'dark'} />

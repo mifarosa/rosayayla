@@ -298,6 +298,7 @@ export const tr = {
     yourTurn: 'Sıra sende',
     currentTurn: 'sırası',
     buyCard: 'Kart al',
+    privacyOptions: 'Reklam ve gizlilik tercihleri',
     tapToCancel: 'iptal için tekrar dokun',
     waitingFor: '{name} bekleniyor…',
     choosePlacement: 'Yerini seç',

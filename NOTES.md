@@ -242,6 +242,22 @@ bakır 34.5; ayrıca peynirden ≈29 bedava seçim. Mevsim başına üretim: ort
       maliyet; tekrar dokununca iptal), `trade`, `cards`. "Kart al" (`build-devCard`) Kartlar
       penceresinde. Eski İnşa penceresi kaldırıldı; maliyetler `dialogs.tsx` → `buildOptions`.
   - Web'de `accessibilityState` HTML'e yansımıyor; seçim durumları için `aria-checked` kullan.
+- **Reklamlar (24.12.2026):** `react-native-google-mobile-ads` (AdMob), yalnızca iOS/Android.
+  - `src/ads/`: `index.ts`/`AdBanner.tsx`/`units.ts` web taslakları (hiçbir şey yüklemez, SDK web
+    paketine girmez); `*.native.ts(x)` gerçek kod. `policy.ts` saf sıklık kuralları (testli),
+    `store.ts` geçmişi `rosayayla.ads.v1` anahtarında tutar.
+  - Açılışta `_layout.tsx` → `startAds()`: UMP onayı (GDPR/KVKK formu, iOS'ta ATT) →
+    `maxAdContentRating: PG` → `initialize()`. Onay yoksa reklam istenmez.
+  - Şerit: `Screen footer={<AdBanner />}` ana menü, kurulum, kurallar, online ve sonuç ekranlarında.
+    Oyun ekranında, öğreticide ve lobide yok.
+  - Tam ekran: yalnızca bitmiş bir oyunun sonuç ekranından çıkarken, ilk biten oyun hariç, en az 5
+    dakika arayla. Yarım bırakılan oyun sayılmaz.
+  - Birim kimlikleri `EXPO_PUBLIC_ADMOB_*`; `__DEV__` ya da `EXPO_PUBLIC_ADMOB_TEST=1` (preview) test
+    birimleri kullanır. Uygulama kimlikleri `ADMOB_*_APP_ID` (yoksa Google örnek kimliği). Kurulum
+    adımları `DEPLOY.md` 7.3a.
+- **Metro (`metro.config.js`):** Colyseus SDK Node'a özgü `ws` paketini içe aktarıyor; telefonda
+  global `WebSocket` olduğu için `ws` boş modülle değiştirilir. Bu olmadan iOS/Android JS paketi
+  hiç derlenmiyordu (`npx expo export --platform android|ios` ile denetle).
 - Testler: `apps/client/test/` (Vitest: geometri, skor, log), `apps/client/e2e/` (Playwright:
   kurulum + bir tur + bot turları; service worker ile çevrimdışı açılış). CI'da `e2e-web` işi.
   Yerelde: `pnpm --filter @rosayayla/client build:web && pnpm --filter @rosayayla/client e2e`
